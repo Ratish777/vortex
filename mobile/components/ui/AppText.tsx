@@ -2,10 +2,20 @@ import { Text, type TextProps, type TextStyle } from 'react-native';
 import { TYPE_SCALE } from '../../theme/tokens';
 import { useTokens } from '../../theme/useTokens';
 
+export type AppTextColorTone =
+  | 'default'
+  | 'muted'
+  | 'primary'
+  | 'danger'
+  | 'success'
+  | 'accent'
+  | 'warning'
+  | (string & {});
+
 export interface AppTextProps extends TextProps {
   variant?: keyof typeof TYPE_SCALE;
   muted?: boolean;
-  color?: string;
+  color?: AppTextColorTone;
   weight?: '400' | '500' | '600' | '700';
 }
 
@@ -31,12 +41,29 @@ export function AppText({
             ? fonts.regular
             : scaled.fontFamily;
 
+  const resolvedColor =
+    color === 'muted'
+      ? tokens.textMuted
+      : color === 'primary'
+        ? tokens.primary
+        : color === 'danger'
+          ? tokens.danger
+          : color === 'success'
+            ? tokens.success
+            : color === 'accent'
+              ? tokens.accent
+              : color === 'warning'
+                ? tokens.warning
+                : color === 'default'
+                  ? tokens.text
+                  : color ?? (muted ? tokens.textMuted : tokens.text);
+
   const textStyle: TextStyle = {
     fontSize: scaled.fontSize,
     lineHeight: scaled.lineHeight,
     fontWeight: weight ?? scaled.fontWeight,
     fontFamily: resolvedFont,
-    color: color ?? (muted ? tokens.textMuted : tokens.text),
+    color: resolvedColor,
   };
 
   return (

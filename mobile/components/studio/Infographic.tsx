@@ -1,5 +1,8 @@
 import { StyleSheet, View } from 'react-native';
-import { Card, Chip, Text, useTheme } from 'react-native-paper';
+import { useTokens } from '../../theme/useTokens';
+import { AppCard } from '../ui/AppCard';
+import { AppChip } from '../ui/AppChip';
+import { AppText } from '../ui/AppText';
 
 export interface InfographicData {
   title: string;
@@ -10,82 +13,96 @@ export interface InfographicData {
 }
 
 export function Infographic({ data }: { data: InfographicData }) {
-  const theme = useTheme();
+  const { tokens } = useTokens();
 
   return (
     <View style={styles.wrap}>
-      <Text variant="titleMedium" style={styles.title}>
+      <AppText variant="title" weight="600">
         {data.title}
-      </Text>
+      </AppText>
 
       {data.key_stats?.length > 0 ? (
         <View style={styles.statsGrid}>
           {data.key_stats.map((st, idx) => (
-            <Card
+            <AppCard
               key={idx}
-              mode="contained"
-              style={[styles.statCard, { backgroundColor: theme.colors.primaryContainer }]}
+              style={[
+                styles.statCard,
+                { backgroundColor: tokens.primaryContainer, borderColor: tokens.primary },
+              ]}
             >
-              <Card.Content style={styles.statContent}>
-                <Text variant="titleLarge" style={styles.statVal}>
+              <View style={styles.statContent}>
+                <AppText variant="title" weight="700" style={{ color: tokens.primary }}>
                   {st.value}
-                </Text>
-                <Text variant="labelSmall">{st.label}</Text>
-              </Card.Content>
-            </Card>
+                </AppText>
+                <AppText variant="caption" color="muted">
+                  {st.label}
+                </AppText>
+              </View>
+            </AppCard>
           ))}
         </View>
       ) : null}
 
       {data.steps?.length > 0 ? (
         <View style={styles.section}>
-          <Text variant="labelMedium" style={styles.subhead}>
-            Key Flow / Steps
-          </Text>
+          <AppText variant="caption" weight="600" color="muted">
+            KEY FLOW / STEPS
+          </AppText>
           {data.steps.map((step, idx) => (
-            <Card key={idx} mode="outlined">
-              <Card.Content style={styles.stepContent}>
-                <Chip compact>{idx + 1}</Chip>
+            <AppCard key={idx}>
+              <View style={styles.stepContent}>
+                <AppChip label={`${idx + 1}`} tone="primary" />
                 <View style={styles.stepBody}>
-                  <Text variant="titleSmall">{step.title}</Text>
-                  <Text variant="bodySmall">{step.text}</Text>
+                  <AppText variant="body" weight="600">
+                    {step.title}
+                  </AppText>
+                  <AppText variant="small" color="muted">
+                    {step.text}
+                  </AppText>
                 </View>
-              </Card.Content>
-            </Card>
+              </View>
+            </AppCard>
           ))}
         </View>
       ) : null}
 
       {data.comparisons?.length > 0 ? (
         <View style={styles.section}>
-          <Text variant="labelMedium" style={styles.subhead}>
-            Comparisons
-          </Text>
+          <AppText variant="caption" weight="600" color="muted">
+            COMPARISONS
+          </AppText>
           {data.comparisons.map((cmp, idx) => (
-            <Card key={idx} mode="outlined">
-              <Card.Content style={{ gap: 4 }}>
-                <Text variant="titleSmall">{cmp.item}</Text>
+            <AppCard key={idx}>
+              <View style={styles.cmpWrap}>
+                <AppText variant="body" weight="600">
+                  {cmp.item}
+                </AppText>
                 {cmp.points.map((pt, j) => (
-                  <Text key={j} variant="bodySmall">
+                  <AppText key={j} variant="small" color="muted">
                     • {pt}
-                  </Text>
+                  </AppText>
                 ))}
-              </Card.Content>
-            </Card>
+              </View>
+            </AppCard>
           ))}
         </View>
       ) : null}
 
       {data.takeaways?.length > 0 ? (
         <View style={styles.section}>
-          <Text variant="labelMedium" style={styles.subhead}>
-            Takeaways
-          </Text>
-          {data.takeaways.map((t, i) => (
-            <Text key={i} variant="bodyMedium">
-              ✓ {t}
-            </Text>
-          ))}
+          <AppText variant="caption" weight="600" color="muted">
+            TAKEAWAYS
+          </AppText>
+          <AppCard>
+            <View style={styles.takeawaysWrap}>
+              {data.takeaways.map((t, i) => (
+                <AppText key={i} variant="body">
+                  ✓ {t}
+                </AppText>
+              ))}
+            </View>
+          </AppCard>
         </View>
       ) : null}
     </View>
@@ -93,14 +110,13 @@ export function Infographic({ data }: { data: InfographicData }) {
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 12 },
-  title: { fontWeight: '700' },
-  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  statCard: { flex: 1, minWidth: 120 },
-  statContent: { gap: 2 },
-  statVal: { fontWeight: '700' },
-  section: { gap: 6 },
-  subhead: { opacity: 0.75, fontWeight: '600' },
+  wrap: { gap: 14 },
+  statsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  statCard: { flex: 1, minWidth: 130 },
+  statContent: { gap: 4 },
+  section: { gap: 8 },
   stepContent: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
-  stepBody: { flex: 1, gap: 2 },
+  stepBody: { flex: 1, gap: 3 },
+  cmpWrap: { gap: 4 },
+  takeawaysWrap: { gap: 6 },
 });

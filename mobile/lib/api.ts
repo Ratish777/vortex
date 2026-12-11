@@ -69,6 +69,7 @@ export interface Source {
   pages: number;
   error: string;
   version: number;
+  included?: boolean;
   created_at: string;
 }
 
@@ -375,6 +376,16 @@ export function addSourceLink(deskId: string, url: string, name?: string): Promi
   return apiFetch<SourceUploadResponse>(`/desks/${deskId}/sources/link`, {
     method: 'POST',
     body: JSON.stringify({ url, name: name || '' }),
+  });
+}
+
+export function updateSource(
+  sourceId: string,
+  payload: { name?: string; included?: boolean },
+): Promise<Source> {
+  return apiFetch<Source>(`/sources/${sourceId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(payload),
   });
 }
 

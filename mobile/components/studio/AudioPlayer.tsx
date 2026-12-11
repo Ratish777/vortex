@@ -1,14 +1,20 @@
-import { useAudioPlayer, useAudioPlayerStatus, type AudioSource } from 'expo-audio';
+import { useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { useEffect, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { Button, Card, Chip, HelperText, ProgressBar, Text } from 'react-native-paper';
 import { API_URL } from '../../lib/api';
 import { getIdToken } from '../../lib/auth';
+import { useTokens } from '../../theme/useTokens';
+import { AppButton } from '../ui/AppButton';
+import { AppCard } from '../ui/AppCard';
+import { AppChip } from '../ui/AppChip';
+import { AppText } from '../ui/AppText';
 
-export interface AudioTurnItem {
+export interface DialogueTurn {
   speaker: string;
   text: string;
 }
+
+export type AudioTurnItem = DialogueTurn;
 
 export function AudioPlayer({
   itemId,
@@ -17,35 +23,34 @@ export function AudioPlayer({
 }: {
   itemId: string;
   hasAudio: boolean;
-  turns: AudioTurnItem[];
+  turns: DialogueTurn[];
 }) {
-  const [source, setSource] = useState<AudioSource>(null);
+  const { tokens, radius } = useTokens();
+  const [source, setSource] = useState<string | { uri: string; headers?: Record<string, string> } | null>(null);
   const [loadError, setLoadError] = useState('');
 
   useEffect(() => {
     let active = true;
-    let objectUrl: string | null = null;
+    let objectUrl = '';
 
     async function loadAudio() {
       if (!hasAudio) return;
       setLoadError('');
       try {
-        const token = await getIdToken();
-        const audioUrl = `${API_URL}/studio/${itemId}/audio`;
         if (Platform.OS === 'web') {
-          const res = await fetch(audioUrl, {
+          const token = await getIdToken();
+          const res = await fetch(`${API_URL}/studio/${itemId}/audio`, {
             headers: token ? { Authorization: `Bearer ${token}` } : undefined,
           });
-          if (!res.ok) throw new Error(`Audio fetch failed (${res.status})`);
+          if (!res.ok) throw new Error(`Audio download failed (${res.status})`);
           const blob = await res.blob();
           objectUrl = URL.createObjectURL(blob);
-          if (active) setSource({ uri: objectUrl });
+          if (active) setSource(objectUrl);
         } else {
+          const token = await getIdToken();
+          const headers = token ? { Authorization: `Bearer ${token}` } : undefined;
           if (active) {
-            setSource({
-              uri: audioUrl,
-              headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-            });
+            setSource({ uri: `${API_URL}/studio/${itemId}/audio`, headers });
           }
         }
       } catch (err) {
@@ -69,42 +74,62 @@ export function AudioPlayer({
 
   return (
     <View style={styles.wrap}>
-      <Card mode="outlined">
-        <Card.Content style={styles.playerBox}>
+      <AppCard>
+        <View style={styles.playerBox}>
           <View style={styles.controlsRow}>
-            <Button
-              mode="contained"
+            <AppButton
+              variant="filled"
               icon={status.playing ? 'pause' : 'play'}
+              label={status.playing ? 'Pause' : 'Play Overview'}
               disabled={!source}
               onPress={() => {
                 if (status.playing) player.pause();
                 else player.play();
               }}
-            >
-              {status.playing ? 'Pause' : 'Play Overview'}
-            </Button>
-            <Text variant="labelSmall">
+            />
+            <AppText variant="caption" color="muted">
               {Math.round(status.currentTime || 0)}s / {Math.round(status.duration || 0)}s
-            </Text>
+            </AppText>
           </View>
-          <ProgressBar progress={progress} style={styles.progress} />
-          {loadError ? (
-            <HelperText type="error" visible>
-              {loadError}
-            </HelperText>
-          ) : null}
-        </Card.Content>
-      </Card>
 
-      <Text variant="labelMedium" style={styles.transcriptLabel}>
-        Transcript
-      </Text>
+          <View
+            style={[
+              styles.progressTrack,
+              { backgroundColor: tokens.surface2, borderRadius: radius.pill },
+            ]}
+          >
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${Math.round(progress * 100)}%`,
+                  backgroundColor: tokens.primary,
+                  borderRadius: radius.pill,
+                },
+              ]}
+            />
+          </View>
+
+          {loadError ? (
+            <AppText variant="small" color="danger">
+              {loadError}
+            </AppText>
+          ) : null}
+        </View>
+      </AppCard>
+
+      <AppText variant="caption" weight="600" color="muted">
+        TRANSCRIPT
+      </AppText>
       {turns.map((t, i) => (
         <View key={i} style={styles.turnRow}>
-          <Chip compact>{t.speaker}</Chip>
-          <Text variant="bodySmall" style={styles.turnText}>
+          <AppChip
+            label={t.speaker}
+            tone={i % 2 === 0 ? 'primary' : 'accent'}
+          />
+          <AppText variant="small" style={styles.turnText}>
             {t.text}
-          </Text>
+          </AppText>
         </View>
       ))}
     </View>
@@ -112,11 +137,11 @@ export function AudioPlayer({
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
-  playerBox: { gap: 10 },
+  wrap: { gap: 12 },
+  playerBox: { gap: 12 },
   controlsRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  progress: { height: 6, borderRadius: 4 },
-  transcriptLabel: { fontWeight: '700', opacity: 0.8 },
-  turnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
-  turnText: { flex: 1 },
+  progressTrack: { height: 6, width: '100%', overflow: 'hidden' },
+  progressFill: { height: '100%' },
+  turnRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  turnText: { flex: 1, lineHeight: 21 },
 });

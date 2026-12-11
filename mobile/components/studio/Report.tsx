@@ -1,60 +1,71 @@
+import { useState } from 'react';
 import { Platform, Share, StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
+import { AppButton } from '../ui/AppButton';
+import { AppText } from '../ui/AppText';
+import { useToast } from '../ui/Toast';
 
-export function Report({ markdown, title }: { markdown: string; title: string }) {
-  async function handleExportPdf() {
-    if (Platform.OS === 'web' && typeof window !== 'undefined') {
-      const win = window.open('', '_blank', 'width=800,height=900');
-      if (win) {
-        const escaped = markdown
-          .replace(/&/g, '&amp;')
-          .replace(/</g, '&lt;')
-          .replace(/>/g, '&gt;');
-        win.document.write(
-          `<!doctype html><html><head><title>${title}</title><style>body{font-family:system-ui,sans-serif;max-width:740px;margin:40px auto;line-height:1.6;white-space:pre-wrap;}</style></head><body>${escaped}</body></html>`,
-        );
-        win.document.close();
-        win.print();
-        return;
-      }
+export interface ReportData {
+  title: string;
+  markdown: string;
+}
+
+export function Report({ data }: { data: ReportData }) {
+  const { showToast } = useToast();
+  const [copied, setCopied] = useState(false);
+
+  async function copyMarkdown() {
+    const text = data.markdown || '';
+    if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      await Share.share({ message: text });
     }
-    await Share.share({ title, message: markdown });
+    setCopied(true);
+    showToast('Report copied');
+    setTimeout(() => setCopied(false), 1500);
   }
 
-  const lines = (markdown || '').split('\n');
+  const lines = (data.markdown || '').split('\n');
 
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
-        <Text variant="titleSmall" style={styles.title}>
-          {title}
-        </Text>
-        <Button mode="outlined" compact icon="file-pdf-box" onPress={handleExportPdf}>
-          Export PDF
-        </Button>
+        <AppText variant="title" weight="600" style={styles.title}>
+          {data.title}
+        </AppText>
+        <AppButton
+          variant="outline"
+          compact
+          icon={copied ? 'check' : 'content-copy'}
+          label={copied ? 'Copied' : 'Copy MD'}
+          onPress={copyMarkdown}
+        />
       </View>
 
       <View style={styles.body}>
         {lines.map((line, i) => {
           const trimmed = line.trim();
-          if (trimmed.startsWith('## ')) {
-            return (
-              <Text key={i} variant="titleSmall" style={styles.h2}>
-                {trimmed.slice(3)}
-              </Text>
-            );
-          }
           if (trimmed.startsWith('# ')) {
             return (
-              <Text key={i} variant="titleMedium" style={styles.h1}>
+              <AppText key={i} variant="title" weight="600" style={styles.h1}>
                 {trimmed.slice(2)}
-              </Text>
+              </AppText>
             );
           }
+          if (trimmed.startsWith('## ')) {
+            return (
+              <AppText key={i} variant="body" weight="600" style={styles.h2}>
+                {trimmed.slice(3)}
+              </AppText>
+            );
+          }
+          if (!trimmed) {
+            return <View key={i} style={styles.spacer} />;
+          }
           return (
-            <Text key={i} variant="bodyMedium">
+            <AppText key={i} variant="chatBody">
               {line}
-            </Text>
+            </AppText>
           );
         })}
       </View>
@@ -63,10 +74,11 @@ export function Report({ markdown, title }: { markdown: string; title: string })
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  title: { fontWeight: '700', flex: 1 },
-  body: { gap: 4 },
-  h1: { fontWeight: '700', marginTop: 6 },
-  h2: { fontWeight: '700', marginTop: 6 },
+  wrap: { gap: 12 },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  title: { flex: 1 },
+  body: { gap: 6 },
+  h1: { marginTop: 8 },
+  h2: { marginTop: 6 },
+  spacer: { height: 6 },
 });

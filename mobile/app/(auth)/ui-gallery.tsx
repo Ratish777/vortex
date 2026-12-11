@@ -28,7 +28,14 @@ import {
 } from '../../components/ui';
 import { ChatComposer } from '../../components/desk/ChatComposer';
 import { ChatMessageItem } from '../../components/desk/ChatMessageItem';
-import type { ChatMessage, ChatMode, Desk } from '../../lib/api';
+import { DeskLayout } from '../../components/desk/DeskLayout';
+import { SourceRowCard } from '../../components/desk/SourcesPanel';
+import {
+  renderStudioContent,
+  STUDIO_TOOL_BUTTONS,
+  StudioToolGrid,
+} from '../../components/desk/StudioPanel';
+import type { ChatMessage, ChatMode, Desk, Job, Source, StudioItem } from '../../lib/api';
 import { useAppStore } from '../../stores/useAppStore';
 import { LIGHT_TOKENS } from '../../theme/tokens';
 import { useTokens } from '../../theme/useTokens';
@@ -114,13 +121,168 @@ const DEMO_DESKS: Desk[] = [
   },
 ];
 
+const DEMO_SOURCES: Source[] = [
+  {
+    id: 'src-1',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    type: 'file',
+    name: 'FODS text book.pdf',
+    url: '',
+    mime: 'application/pdf',
+    size: 4200000,
+    file_hash: 'h1',
+    storage_key: '',
+    status: 'ready',
+    pages: 280,
+    error: '',
+    version: 1,
+    included: true,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 'src-2',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    type: 'file',
+    name: 'Lecture_5_Whiteboard.png',
+    url: '',
+    mime: 'image/png',
+    size: 840000,
+    file_hash: 'h2',
+    storage_key: '',
+    status: 'embedded',
+    pages: 1,
+    error: '',
+    version: 1,
+    included: true,
+    created_at: new Date().toISOString(),
+  },
+];
+
+const DEMO_JOBS: Record<string, Job> = {
+  'src-2': {
+    id: 'j2',
+    user_id: 'preview',
+    desk_id: 'demo-1',
+    source_id: 'src-2',
+    kind: 'ingest',
+    status: 'running',
+    stage: 'embedded',
+    progress: 0.68,
+    stages: [
+      { name: 'validated', status: 'completed', started: null, ended: null },
+      { name: 'parsed', status: 'completed', started: null, ended: null },
+      { name: 'embedded', status: 'running', started: null, ended: null },
+      { name: 'searchable', status: 'pending', started: null, ended: null },
+      { name: 'enriched', status: 'pending', started: null, ended: null },
+    ],
+    attempts: 1,
+    last_error: '',
+    result_ref: '',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+};
+
+const DEMO_STUDIO_ITEMS: StudioItem[] = [
+  {
+    id: 'st-fc',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    tool: 'flashcards',
+    scope: { chapter_id: 'ch5', topic_id: '', label: 'Ch 5 · SVD & PCA' },
+    content: {
+      cards: [
+        {
+          front: 'What matrix factorization decomposes any m×n matrix A into orthogonal bases?',
+          back: 'Singular Value Decomposition: A = U Σ Vᵀ',
+          source_page: 112,
+          repetitions: 1,
+          interval: 1,
+          ease: 2.5,
+        },
+        {
+          front: 'What must be done to matrix X before running PCA?',
+          back: 'Mean-center each feature column first.',
+          source_page: 115,
+          repetitions: 0,
+          interval: 1,
+          ease: 2.5,
+        },
+      ],
+    },
+    attempts: [],
+    audio_key: '',
+    source_set_hash: 'h',
+    model: 'gemini-2.5-flash',
+    stale: false,
+    status: 'ready',
+    error: '',
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 'st-quiz',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    tool: 'quiz',
+    scope: { chapter_id: '', topic_id: '', label: 'All Sources' },
+    content: {
+      questions: [
+        {
+          question: 'Which matrix contains singular values in SVD (A = UΣVᵀ)?',
+          options: ['U', 'Σ (Sigma)', 'Vᵀ', 'X_centered'],
+          answer_index: 1,
+          explanation: 'Σ is a diagonal matrix of non-negative singular values.',
+          source_page: 112,
+          difficulty: 'Medium',
+          topic: 'SVD',
+        },
+      ],
+    },
+    attempts: [],
+    audio_key: '',
+    source_set_hash: 'h',
+    model: 'gemini-2.5-flash',
+    stale: true,
+    status: 'ready',
+    error: '',
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 'st-mm',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    tool: 'mindmap',
+    scope: { chapter_id: '', topic_id: '', label: 'All Sources' },
+    content: {
+      label: 'Matrix Methods',
+      children: [
+        { label: 'SVD', children: [{ label: 'Orthogonal U & V' }, { label: 'Singular values' }] },
+        { label: 'PCA', children: [{ label: 'Center columns' }, { label: 'Top k axes' }] },
+      ],
+    },
+    attempts: [],
+    audio_key: '',
+    source_set_hash: 'h',
+    model: 'gemini-2.5-flash',
+    stale: false,
+    status: 'ready',
+    error: '',
+    created_at: new Date().toISOString(),
+  },
+];
+
 export default function UiGalleryScreen() {
-  const { tokens, space, isDark } = useTokens();
+  const { tokens, space, radius, isDark } = useTokens();
   const { width } = useWindowDimensions();
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState<'chat' | 'dashboard' | 'primitives'>('chat');
+  const [tab, setTab] = useState<'desk' | 'chat' | 'dashboard' | 'primitives'>('desk');
+  const [embedMode, setEmbedMode] = useState<'online' | 'offline'>('online');
+  const [previewSources, setPreviewSources] = useState<Source[]>(DEMO_SOURCES);
+  const [openStudioItem, setOpenStudioItem] = useState<StudioItem | null>(null);
   const [chatText, setChatText] = useState('');
   const [chatMode, setChatMode] = useState<ChatMode>('normal');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(width < 1024);
@@ -138,7 +300,165 @@ export default function UiGalleryScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: tokens.background }]}>
-      {tab === 'chat' ? (
+      {tab === 'desk' ? (
+        <View style={{ flex: 1 }}>
+          <View
+            style={[
+              styles.header,
+              {
+                backgroundColor: tokens.surface,
+                borderBottomWidth: 1,
+                borderBottomColor: tokens.border,
+                paddingHorizontal: space.md,
+                paddingVertical: space.sm,
+              },
+            ]}
+          >
+            <AppText variant="body" weight="600">
+              📊 Foundations of Data Science
+            </AppText>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              <SegmentedControl
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: 'desk', label: 'Desk' },
+                  { value: 'chat', label: 'Chat' },
+                  { value: 'dashboard', label: 'Desks' },
+                  { value: 'primitives', label: 'UI' },
+                ]}
+                style={{ minWidth: 276 }}
+              />
+              <SegmentedControl
+                value={isDark ? 'dark' : 'light'}
+                onChange={(m) => setThemeMode(m)}
+                options={[
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+                style={{ minWidth: 132 }}
+              />
+            </View>
+          </View>
+
+          <DeskLayout
+            deskId="demo-1"
+            sourcesSlot={
+              <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 10 }}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <AppText variant="body" weight="600">
+                    Study Sources
+                  </AppText>
+                  <AppButton variant="tonal" compact icon="plus" label="Add" onPress={() => showToast('Add source menu')} />
+                </View>
+                <View style={{ backgroundColor: tokens.surface2, borderColor: tokens.border, borderWidth: 1, borderRadius: radius.md, padding: 10, gap: 6 }}>
+                  <SegmentedControl
+                    value={embedMode}
+                    onChange={(m) => setEmbedMode(m as 'online' | 'offline')}
+                    options={[
+                      { value: 'online', label: 'Cloud', icon: 'cloud-outline' },
+                      { value: 'offline', label: 'Local', icon: 'laptop' },
+                    ]}
+                  />
+                  <AppText variant="caption" color="muted">
+                    {embedMode === 'offline'
+                      ? 'Local Ollama embeddings stay private on device.'
+                      : 'Cloud Gemini embeddings deliver top accuracy.'}
+                  </AppText>
+                </View>
+                {previewSources.map((src) => (
+                  <SourceRowCard
+                    key={src.id}
+                    source={src}
+                    job={DEMO_JOBS[src.id]}
+                    onToggleInclude={(s) =>
+                      setPreviewSources((prev) =>
+                        prev.map((it) => (it.id === s.id ? { ...it, included: it.included === false } : it)),
+                      )
+                    }
+                    onRename={(s) => showToast(`Rename ${s.name}`)}
+                    onDelete={(s) => showToast(`Delete ${s.name}`)}
+                  />
+                ))}
+              </ScrollView>
+            }
+            chatSlot={
+              <View style={{ flex: 1, maxWidth: 760, width: '100%', alignSelf: 'center', padding: 14, gap: 12 }}>
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: 16 }}>
+                  {DEMO_MESSAGES.map((m) => (
+                    <ChatMessageItem
+                      key={m.id}
+                      msg={m}
+                      onSelectCitation={(c) => showToast(`Opened ${c.source_name} p.${c.page}`)}
+                      onRegenerate={m.role === 'assistant' ? () => showToast('Regenerating') : undefined}
+                    />
+                  ))}
+                </ScrollView>
+                <ChatComposer
+                  value={chatText}
+                  onChangeText={setChatText}
+                  mode={chatMode}
+                  onChangeMode={setChatMode}
+                  isStreaming={false}
+                  recording={false}
+                  onSend={() => showToast('Sent')}
+                  onStop={() => {}}
+                  onMicPress={() => {}}
+                  onAttachPress={() => {}}
+                />
+              </View>
+            }
+            studioSlot={
+              openStudioItem ? (
+                <View style={{ flex: 1 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 10, borderBottomWidth: 1, borderBottomColor: tokens.border }}>
+                    <AppButton variant="text" compact icon="arrow-left" label="Back" onPress={() => setOpenStudioItem(null)} />
+                    <AppText variant="small" weight="600">
+                      {STUDIO_TOOL_BUTTONS.find((t) => t.id === openStudioItem.tool)?.label} · {openStudioItem.scope.label}
+                    </AppText>
+                  </View>
+                  <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 14 }}>
+                    {renderStudioContent(openStudioItem)}
+                  </ScrollView>
+                </View>
+              ) : (
+                <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: 12, gap: 14 }}>
+                  <StudioToolGrid
+                    items={DEMO_STUDIO_ITEMS}
+                    selectedScopeLabel="All Sources"
+                    onGenerate={(tid) => {
+                      const found = DEMO_STUDIO_ITEMS.find((it) => it.tool === tid);
+                      if (found) setOpenStudioItem(found);
+                      else showToast(`Generated ${tid}`);
+                    }}
+                  />
+                  <AppText variant="caption" weight="600" color="muted">
+                    SAVED ITEMS
+                  </AppText>
+                  {DEMO_STUDIO_ITEMS.map((item) => {
+                    const meta = STUDIO_TOOL_BUTTONS.find((t) => t.id === item.tool);
+                    return (
+                      <AppCard key={item.id} onPress={() => setOpenStudioItem(item)}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <AppText variant="small" weight="600" numberOfLines={1}>
+                              {meta?.label} · {item.scope.label}
+                            </AppText>
+                            <AppText variant="caption" color="muted">
+                              {item.model}
+                            </AppText>
+                          </View>
+                          {item.stale ? <AppChip label="Stale" tone="warning" /> : <AppChip label="Ready" tone="success" />}
+                        </View>
+                      </AppCard>
+                    );
+                  })}
+                </ScrollView>
+              )
+            }
+          />
+        </View>
+      ) : tab === 'chat' ? (
         <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', padding: space.lg, gap: space.md }}>
           <View style={styles.header}>
             <AppText variant="title">Chat Redesign Preview</AppText>

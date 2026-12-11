@@ -3,6 +3,7 @@ import {
   addSourceLink,
   deleteSource,
   fetchSources,
+  updateSource,
   uploadSourceFile,
   type Source,
 } from '../lib/api';
@@ -72,6 +73,19 @@ export function useAddSourceLink(deskId: string) {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['sources', userId, deskId] });
       qc.invalidateQueries({ queryKey: ['desk-jobs', userId, deskId] });
+    },
+  });
+}
+
+export function useUpdateSource(deskId: string) {
+  const qc = useQueryClient();
+  const userId = useAppStore((s) => s.user?.uid ?? 'anon');
+  return useMutation({
+    mutationFn: ({ sourceId, payload }: { sourceId: string; payload: { name?: string; included?: boolean } }) =>
+      updateSource(sourceId, payload),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['sources', userId, deskId] });
+      qc.invalidateQueries({ queryKey: ['desk', userId, deskId] });
     },
   });
 }

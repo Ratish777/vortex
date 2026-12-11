@@ -274,10 +274,18 @@ async def prepare_chat_context(
     history = await db.messages.find({"desk_id": desk_id, "user_id": user_id}).to_list(length=30)
     history.sort(key=lambda m: m.get("created_at", now))
 
+    sources = await db.sources.find({"desk_id": desk_id, "user_id": user_id}).to_list(length=500)
+    source_names = {str(s["_id"]): s.get("name", "Source") for s in sources}
+    excluded_ids = [str(s["_id"]) for s in sources if s.get("included") is False]
+    all_excluded = bool(sources) and len(excluded_ids) >= len(sources)
+
     active_llm = llm_client
     if active_llm is None:
         user_doc = await db.users.find_one({"firebase_uid": user_id})
         active_llm = build_llm_chain((user_doc or {}).get("settings"))
+
+    if all_excluded:
+        return user_msg, "", [], active_llm
 
     standalone = await rewrite_standalone_query(question, history[:-1], llm_client=active_llm)
     is_broad = _is_broad_summary_query(question) and mode == "normal"
@@ -292,6 +300,8 @@ async def prepare_chat_context(
             filt["chapter_id"] = chapter_id
         if topic_id:
             filt["topic_id"] = topic_id
+        if excluded_ids:
+            filt["source_id"] = {"$nin": excluded_ids}
         scoped = await col.find(filt).to_list(length=None)
         scoped.sort(key=lambda d: int(d.get("page", 1)))
         if len(scoped) > 16:
@@ -313,16 +323,17 @@ async def prepare_chat_context(
             query_embedder=query_embedder,
             llm_client=active_llm,
             top_k=14 if is_broad else 8,
+            excluded_source_ids=excluded_ids or None,
         )
 
     if not chunks and mode in {"quiz_me", "step_by_step", "feynman"}:
         from app.stores.vector_store import chunk_collection_name
 
         col = db[chunk_collection_name(embed_key)]
-        chunks = await col.find({"user_id": user_id, "desk_id": desk_id}).to_list(length=6)
-
-    sources = await db.sources.find({"desk_id": desk_id, "user_id": user_id}).to_list(length=500)
-    source_names = {str(s["_id"]): s.get("name", "Source") for s in sources}
+        fb_filt: dict[str, Any] = {"user_id": user_id, "desk_id": desk_id}
+        if excluded_ids:
+            fb_filt["source_id"] = {"$nin": excluded_ids}
+        chunks = await col.find(fb_filt).to_list(length=6)
 
     if not chunks:
         return user_msg, "", [], active_llm

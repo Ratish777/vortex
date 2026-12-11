@@ -46,6 +46,7 @@ class VectorStore(ABC):
         limit: int = 20,
         chapter_id: str | None = None,
         topic_id: str | None = None,
+        excluded_source_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         """Vector search filtered strictly by user_id and desk_id (F3)."""
 
@@ -107,12 +108,15 @@ class AtlasVectorStore(VectorStore):
         limit: int = 20,
         chapter_id: str | None = None,
         topic_id: str | None = None,
+        excluded_source_ids: list[str] | None = None,
     ) -> list[dict[str, Any]]:
         filt: dict[str, Any] = {"user_id": user_id, "desk_id": desk_id}
         if chapter_id:
             filt["chapter_id"] = chapter_id
         if topic_id:
             filt["topic_id"] = topic_id
+        if excluded_source_ids:
+            filt["source_id"] = {"$nin": excluded_source_ids}
 
         col_name = chunk_collection_name(embed_key)
         try:

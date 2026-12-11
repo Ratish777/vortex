@@ -1,11 +1,19 @@
 import { useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Chip, Text, useTheme } from 'react-native-paper';
 import Svg, { G, Path, Rect, Text as SvgText } from 'react-native-svg';
+import { useTokens } from '../../theme/useTokens';
+import { AppButton } from '../ui/AppButton';
+import { AppChip } from '../ui/AppChip';
+import { AppText } from '../ui/AppText';
+
+export interface MindMapNode {
+  label: string;
+  children?: MindMapNode[];
+}
 
 export interface MindMapData {
   label: string;
-  children?: MindMapData[];
+  children?: MindMapNode[];
 }
 
 interface PositionedNode {
@@ -20,34 +28,25 @@ interface PositionedNode {
 }
 
 const NODE_W = 152;
-const NODE_H = 38;
-const X_STEP = 195;
-const Y_STEP = 56;
+const NODE_H = 34;
+const X_STEP = 186;
+const Y_STEP = 48;
 
-function layoutTree(
-  root: MindMapData,
-  expanded: Set<string>,
-): { nodes: PositionedNode[]; width: number; height: number } {
+function layoutTree(root: MindMapData, expandedIds: Set<string>) {
   const nodes: PositionedNode[] = [];
   let leafIndex = 0;
 
-  function visit(
-    node: MindMapData,
-    path: string,
-    depth: number,
-    parentId?: string,
-  ): number {
-    const kids = node.children ?? [];
-    const hasChildren = kids.length > 0;
-    // Guardrail: branches beyond depth 2 default to collapsed until tapped.
-    const isExpanded = depth < 2 || expanded.has(path);
+  function visit(node: MindMapNode, path: string, depth: number, parentId?: string): number {
+    const children = node.children ?? [];
+    const hasChildren = children.length > 0;
+    const isExpanded = depth < 2 || expandedIds.has(path);
 
     let yCenter: number;
     if (!hasChildren || !isExpanded) {
-      yCenter = leafIndex * Y_STEP + 36;
+      yCenter = leafIndex * Y_STEP + 30;
       leafIndex += 1;
     } else {
-      const childYs = kids.map((c, idx) => visit(c, `${path}.${idx}`, depth + 1, path));
+      const childYs = children.map((child, idx) => visit(child, `${path}.${idx}`, depth + 1, path));
       yCenter = (childYs[0] + childYs[childYs.length - 1]) / 2;
     }
 
@@ -74,7 +73,7 @@ function layoutTree(
 }
 
 export function MindMap({ data }: { data: MindMapData }) {
-  const theme = useTheme();
+  const { tokens, radius } = useTokens();
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const [zoom, setZoom] = useState(1);
 
@@ -93,85 +92,118 @@ export function MindMap({ data }: { data: MindMapData }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.controls}>
-        <Chip compact>Tap node to expand/collapse</Chip>
+        <AppChip label="Tap node to expand" icon="graph-outline" tone="neutral" />
         <View style={styles.zoomBtns}>
-          <Button compact mode="outlined" onPress={() => setZoom((z) => Math.max(0.6, z - 0.15))}>
-            -
-          </Button>
-          <Button compact mode="text" onPress={() => setZoom(1)}>
-            {Math.round(zoom * 100)}%
-          </Button>
-          <Button compact mode="outlined" onPress={() => setZoom((z) => Math.min(1.8, z + 0.15))}>
-            +
-          </Button>
+          <AppButton
+            variant="outline"
+            compact
+            icon="minus"
+            accessibilityLabel="Zoom out"
+            onPress={() => setZoom((z) => Math.max(0.6, z - 0.15))}
+          />
+          <AppButton
+            variant="text"
+            compact
+            label={`${Math.round(zoom * 100)}%`}
+            accessibilityLabel="Reset zoom"
+            onPress={() => setZoom(1)}
+          />
+          <AppButton
+            variant="outline"
+            compact
+            icon="plus"
+            accessibilityLabel="Zoom in"
+            onPress={() => setZoom((z) => Math.min(1.8, z + 0.15))}
+          />
         </View>
       </View>
 
-      <ScrollView horizontal style={styles.scroller}>
-        <ScrollView style={styles.innerScroll}>
-          <Svg
-            width={layout.width * zoom}
-            height={layout.height * zoom}
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-          >
-            {layout.nodes.map((n) => {
-              if (!n.parentId) return null;
-              const parent = byId.get(n.parentId);
-              if (!parent) return null;
-              const x1 = parent.x + NODE_W;
-              const y1 = parent.y;
-              const x2 = n.x;
-              const y2 = n.y;
-              const mx = (x1 + x2) / 2;
-              return (
-                <Path
-                  key={`edge-${n.id}`}
-                  d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
-                  stroke={theme.colors.outline}
-                  strokeWidth={1.5}
-                  fill="none"
-                />
-              );
-            })}
-
-            {layout.nodes.map((n) => {
-              const title = n.label.length > 20 ? `${n.label.slice(0, 19)}…` : n.label;
-              return (
-                <G key={n.id} onPress={() => (n.hasChildren ? toggleNode(n.id) : undefined)}>
-                  <Rect
-                    x={n.x}
-                    y={n.y - NODE_H / 2}
-                    width={NODE_W}
-                    height={NODE_H}
-                    rx={8}
-                    fill={
-                      n.depth === 0 ? theme.colors.primaryContainer : theme.colors.surfaceVariant
-                    }
-                    stroke={theme.colors.primary}
-                    strokeWidth={n.collapsed ? 2 : 1}
+      <View
+        style={[
+          styles.canvasBox,
+          {
+            backgroundColor: tokens.surface2,
+            borderColor: tokens.border,
+            borderRadius: radius.md,
+          },
+        ]}
+      >
+        <ScrollView horizontal style={styles.scroller}>
+          <ScrollView style={styles.innerScroll}>
+            <Svg
+              width={layout.width * zoom}
+              height={layout.height * zoom}
+              viewBox={`0 0 ${layout.width} ${layout.height}`}
+            >
+              {layout.nodes.map((n) => {
+                if (!n.parentId) return null;
+                const parent = byId.get(n.parentId);
+                if (!parent) return null;
+                const x1 = parent.x + NODE_W;
+                const y1 = parent.y;
+                const x2 = n.x;
+                const y2 = n.y;
+                const mx = (x1 + x2) / 2;
+                return (
+                  <Path
+                    key={`edge-${n.id}`}
+                    d={`M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`}
+                    stroke={tokens.border}
+                    strokeWidth={1.5}
+                    fill="none"
                   />
-                  <SvgText
-                    x={n.x + 10}
-                    y={n.y + 4}
-                    fontSize={12}
-                    fill={theme.colors.onSurface}
-                  >
-                    {n.collapsed ? `+ ${title}` : title}
-                  </SvgText>
-                </G>
-              );
-            })}
-          </Svg>
+                );
+              })}
+
+              {layout.nodes.map((n) => {
+                const title = n.label.length > 20 ? `${n.label.slice(0, 19)}…` : n.label;
+                return (
+                  <G key={n.id} onPress={() => (n.hasChildren ? toggleNode(n.id) : undefined)}>
+                    <Rect
+                      x={n.x}
+                      y={n.y - NODE_H / 2}
+                      width={NODE_W}
+                      height={NODE_H}
+                      rx={10}
+                      fill={n.depth === 0 ? tokens.primaryContainer : tokens.surface}
+                      stroke={n.depth === 0 ? tokens.primary : tokens.border}
+                      strokeWidth={n.collapsed ? 2 : 1.2}
+                    />
+                    <SvgText
+                      x={n.x + 12}
+                      y={n.y + 4}
+                      fontSize={12}
+                      fontWeight={n.depth === 0 ? '600' : '400'}
+                      fill={tokens.text}
+                    >
+                      {n.collapsed ? `+ ${title}` : title}
+                    </SvgText>
+                  </G>
+                );
+              })}
+            </Svg>
+          </ScrollView>
         </ScrollView>
-      </ScrollView>
+      </View>
+
+      <AppText variant="caption" color="muted">
+        Scroll horizontally or vertically inside the canvas to inspect branches.
+      </AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 8 },
-  controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6 },
+  wrap: { gap: 10 },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   zoomBtns: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  scroller: { maxHeight: 340, borderRadius: 8 },
-  innerScroll: { maxHeight: 340 },
+  canvasBox: { borderWidth: 1, overflow: 'hidden' },
+  scroller: { maxHeight: 360 },
+  innerScroll: { maxHeight: 360 },
 });

@@ -19,6 +19,7 @@ from app.models.source import (
     ConfirmUploadRequest,
     LinkSourceCreate,
     SourceOut,
+    SourceUpdate,
     SourceUploadResponse,
     UploadUrlRequest,
     UploadUrlResponse,
@@ -89,6 +90,7 @@ async def _handle_file_upload(
         "pages": 0,
         "error": "",
         "version": 1,
+        "included": True,
         "created_at": now,
     }
     await db.sources.insert_one(source_doc)
@@ -170,6 +172,7 @@ async def confirm_signed_upload(
         "pages": 0,
         "error": "",
         "version": 1,
+        "included": True,
         "created_at": now,
     }
     await db.sources.insert_one(source_doc)
@@ -279,6 +282,7 @@ async def add_source_link(
         "pages": 0,
         "error": "",
         "version": 1,
+        "included": True,
         "created_at": now,
     }
     await db.sources.insert_one(source_doc)
@@ -307,6 +311,34 @@ async def list_sources(
     docs = await db.sources.find({"desk_id": str(desk["_id"]), "user_id": user.uid}).to_list(length=500)
     docs.sort(key=lambda d: d.get("created_at", datetime.now(timezone.utc)), reverse=True)
     return [source_doc_to_out(d) for d in docs]
+
+
+@router.patch("/sources/{source_id}", response_model=SourceOut)
+async def update_source(
+    source_id: str,
+    payload: SourceUpdate,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> SourceOut:
+    """Rename a source or toggle whether it is included in chat retrieval (F3)."""
+    oid = parse_object_id(source_id)
+    source = await db.sources.find_one({"_id": oid, "user_id": user.uid})
+    if not source:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Source not found")
+
+    updates: dict[str, Any] = {}
+    if payload.name is not None:
+        cleaned = payload.name.strip()
+        if not cleaned:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Source name cannot be empty")
+        updates["name"] = cleaned
+    if payload.included is not None:
+        updates["included"] = payload.included
+
+    if updates:
+        await db.sources.update_one({"_id": oid, "user_id": user.uid}, {"$set": updates})
+        source = await db.sources.find_one({"_id": oid, "user_id": user.uid}) or source
+    return source_doc_to_out(source)
 
 
 @router.delete("/sources/{source_id}", status_code=status.HTTP_204_NO_CONTENT)

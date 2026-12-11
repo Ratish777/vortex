@@ -186,6 +186,7 @@ async def retrieve_relevant_chunks(
     query_embedder: QueryEmbedder | None = None,
     llm_client: Any = None,
     top_k: int = 8,
+    excluded_source_ids: list[str] | None = None,
 ) -> list[dict[str, Any]]:
     """
     Retrieve top-20 candidates filtered by user_id + desk_id (F3, F13),
@@ -205,6 +206,7 @@ async def retrieve_relevant_chunks(
         limit=20,
         chapter_id=chapter_id,
         topic_id=topic_id,
+        excluded_source_ids=excluded_source_ids,
     )
 
     candidates = vector_docs
@@ -215,6 +217,8 @@ async def retrieve_relevant_chunks(
             filt["chapter_id"] = chapter_id
         if topic_id:
             filt["topic_id"] = topic_id
+        if excluded_source_ids:
+            filt["source_id"] = {"$nin": excluded_source_ids}
         all_docs = await col.find(filt).to_list(length=None)
         q_tokens = _tokenize(query)
         q_low = query.strip().lower()

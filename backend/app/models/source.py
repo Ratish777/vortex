@@ -33,6 +33,13 @@ class ConfirmUploadRequest(BaseModel):
     mime: str = "application/octet-stream"
 
 
+class SourceUpdate(BaseModel):
+    """Payload for renaming a source or toggling its inclusion in chat retrieval."""
+
+    name: str | None = Field(default=None, min_length=1, max_length=255)
+    included: bool | None = None
+
+
 class SourceOut(BaseModel):
     """Source representation returned by the API."""
 
@@ -50,6 +57,7 @@ class SourceOut(BaseModel):
     pages: int = 0
     error: str = ""
     version: int = 1
+    included: bool = True
     created_at: datetime
 
 
@@ -77,5 +85,6 @@ def source_doc_to_out(doc: dict[str, Any]) -> SourceOut:
         pages=doc.get("pages", 0),
         error=doc.get("error", ""),
         version=doc.get("version", 1),
+        included=bool(doc.get("included", True)),
         created_at=doc.get("created_at", datetime.now(timezone.utc)),
     )

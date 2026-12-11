@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
 import { WebView } from 'react-native-webview';
 import type { ColorTokens } from '../../theme/tokens';
 import { useTokens } from '../../theme/useTokens';
+import { AppButton } from '../ui/AppButton';
+import { AppText } from '../ui/AppText';
 
 export interface FormulaSheetData {
   groups: Array<{
@@ -100,12 +101,16 @@ export function FormulaSheet({ data }: { data: FormulaSheetData }) {
   return (
     <View style={styles.wrap}>
       <View style={styles.header}>
-        <Text variant="titleSmall" style={styles.title}>
+        <AppText variant="title" weight="600">
           Formula Sheet
-        </Text>
-        <Button compact mode="outlined" icon="file-pdf-box" onPress={handleExport}>
-          Export PDF
-        </Button>
+        </AppText>
+        <AppButton
+          variant="outline"
+          compact
+          icon="file-pdf-box"
+          label="Export"
+          onPress={handleExport}
+        />
       </View>
 
       <View style={[styles.webWrap, { height }]}>

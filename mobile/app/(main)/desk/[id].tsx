@@ -1,48 +1,42 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import {
-  Button,
-  Dialog,
-  IconButton,
-  Menu,
-  Portal,
-  Text,
-  TextInput,
-  useTheme,
-} from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ErrorState } from '../../../components/common/ErrorState';
-import { AmbientBackdrop } from '../../../components/common/GlassCard';
-import { Skeleton } from '../../../components/common/Skeleton';
 import { DeskLayout } from '../../../components/desk/DeskLayout';
 import { SettingsPopup } from '../../../components/settings/SettingsPopup';
+import { AppButton } from '../../../components/ui/AppButton';
+import { AppChip } from '../../../components/ui/AppChip';
+import { AppDialog, ConfirmDialog } from '../../../components/ui/AppDialog';
+import { AppMenu } from '../../../components/ui/AppMenu';
+import { AppText } from '../../../components/ui/AppText';
+import { ErrorState } from '../../../components/ui/ErrorState';
+import { Skeleton } from '../../../components/ui/Skeleton';
+import { useToast } from '../../../components/ui/Toast';
 import { useDeleteDesk, useDesk, useUpdateDesk } from '../../../hooks/useDesks';
-import { getVortexPalette, glassDialogStyle } from '../../../lib/theme';
+import { useTokens } from '../../../theme/useTokens';
 
 const PRESET_EMOJIS = ['📘', '🤖', '📐', '🧬', '💻', '🔒', '⚛️', '📊', '🌍', '🎨', '🧠', '📝'];
 
 export default function DeskScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+  const { tokens, radius } = useTokens();
+  const { showToast } = useToast();
   const deskId = id ?? '';
 
   const { data: desk, isLoading, isError, error, refetch } = useDesk(deskId);
   const updateDeskMut = useUpdateDesk();
   const deleteDeskMut = useDeleteDesk();
 
-  const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [draftEmoji, setDraftEmoji] = useState('📘');
   const [draftCategory, setDraftCategory] = useState('');
 
   function openEdit() {
-    setMenuOpen(false);
     setDraftTitle(desk?.title ?? '');
     setDraftEmoji(desk?.emoji || '📘');
     setDraftCategory(desk?.category || '');
@@ -58,201 +52,186 @@ export default function DeskScreen() {
       category: draftCategory.trim(),
     });
     setEditOpen(false);
+    showToast('Desk updated');
   }
 
   async function handleDeleteDesk() {
-    setMenuOpen(false);
     if (!deskId) return;
     await deleteDeskMut.mutateAsync(deskId);
+    setDeleteConfirmOpen(false);
+    showToast('Desk deleted');
     router.replace('/(main)');
   }
 
   return (
-    <AmbientBackdrop>
-      <SafeAreaView style={styles.screen} edges={['top']}>
-        <View style={[styles.topBar, { borderBottomColor: palette.glassBorder }]}>
-          <View style={styles.leftRow}>
-            <Pressable
-              onPress={() => router.back()}
-              accessibilityLabel="Back to dashboard"
-              style={({ pressed }) => [
-                styles.iconPill,
-                { backgroundColor: palette.pillBg },
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <IconButton icon="arrow-left" size={19} iconColor={palette.textPrimary} style={{ margin: 0 }} />
-            </Pressable>
-
-            <Text style={styles.headerEmoji}>{desk?.emoji || '📘'}</Text>
-            <Text
-              variant="titleMedium"
-              numberOfLines={1}
-              style={[styles.title, { color: palette.textPrimary }]}
-            >
-              {desk?.title ?? 'Desk'}
-            </Text>
-            {desk?.category ? (
-              <View
-                style={[
-                  styles.metaPill,
-                  { backgroundColor: palette.pillBg, borderColor: palette.glassBorder },
-                ]}
-              >
-                <Text variant="labelSmall" style={{ color: palette.accentTeal, fontWeight: '600' }}>
-                  {desk.category}
-                </Text>
-              </View>
-            ) : null}
-            {desk ? (
-              <View
-                style={[
-                  styles.metaPill,
-                  { backgroundColor: palette.pillBg, borderColor: palette.glassBorder },
-                ]}
-              >
-                <Text variant="labelSmall" style={{ color: palette.textSecondary }}>
-                  {desk.source_count} {desk.source_count === 1 ? 'source' : 'sources'}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.rightRow}>
-            <Pressable
-              onPress={() => setSettingsOpen(true)}
-              accessibilityLabel="Settings"
-              style={({ pressed }) => [
-                styles.iconPill,
-                { backgroundColor: palette.pillBg },
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <MaterialCommunityIcons name="cog-outline" size={18} color={palette.textPrimary} />
-            </Pressable>
-
-            <Menu
-              visible={menuOpen}
-              onDismiss={() => setMenuOpen(false)}
-              anchor={
-                <Pressable
-                  onPress={() => setMenuOpen(true)}
-                  accessibilityLabel="Desk menu"
-                  style={({ pressed }) => [
-                    styles.iconPill,
-                    { backgroundColor: palette.pillBg },
-                    pressed && { opacity: 0.75 },
-                  ]}
-                >
-                  <IconButton
-                    icon="dots-vertical"
-                    size={19}
-                    iconColor={palette.textPrimary}
-                    style={{ margin: 0 }}
-                  />
-                </Pressable>
-              }
-            >
-              <Menu.Item leadingIcon="pencil-outline" onPress={openEdit} title="Edit Desk & emoji" />
-              <Menu.Item
-                leadingIcon="delete-outline"
-                onPress={handleDeleteDesk}
-                title="Delete Desk"
-              />
-            </Menu>
-          </View>
+    <SafeAreaView
+      style={[styles.screen, { backgroundColor: tokens.background }]}
+      edges={['top']}
+    >
+      <View
+        style={[
+          styles.topBar,
+          { backgroundColor: tokens.surface, borderBottomColor: tokens.border },
+        ]}
+      >
+        <View style={styles.leftRow}>
+          <AppButton
+            variant="icon"
+            icon="arrow-left"
+            accessibilityLabel="Back to dashboard"
+            onPress={() => router.back()}
+          />
+          <AppText variant="title" style={styles.headerEmoji}>
+            {desk?.emoji || '📘'}
+          </AppText>
+          <AppText variant="body" weight="600" numberOfLines={1} style={styles.title}>
+            {desk?.title ?? 'Desk'}
+          </AppText>
+          {desk?.category ? <AppChip label={desk.category} tone="accent" /> : null}
+          {desk ? (
+            <AppChip
+              label={`${desk.source_count} ${desk.source_count === 1 ? 'source' : 'sources'}`}
+              tone="neutral"
+            />
+          ) : null}
         </View>
 
-        <View style={styles.body}>
-          {isLoading ? (
-            <View style={styles.statePad}>
-              <Skeleton label="Loading Desk..." />
-            </View>
-          ) : isError ? (
-            <View style={styles.statePad}>
-              <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
-            </View>
-          ) : (
-            <DeskLayout deskId={deskId} />
-          )}
-        </View>
-
-        <SettingsPopup visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
-
-        <Portal>
-          <Dialog
-            visible={editOpen}
-            onDismiss={() => setEditOpen(false)}
-            style={glassDialogStyle(palette, 480)}
-          >
-            <Dialog.Title>Edit Desk</Dialog.Title>
-            <Dialog.Content style={{ gap: 12 }}>
-              <View style={styles.editRow}>
-                <TextInput
-                  label="Emoji"
-                  mode="outlined"
-                  value={draftEmoji}
-                  onChangeText={(t) => setDraftEmoji(t.slice(0, 4))}
-                  style={{ width: 72 }}
-                  contentStyle={{ textAlign: 'center', fontSize: 22 }}
-                  outlineStyle={{ borderRadius: 12 }}
-                />
-                <TextInput
-                  label="Desk name"
-                  mode="outlined"
-                  value={draftTitle}
-                  onChangeText={setDraftTitle}
-                  style={{ flex: 1 }}
-                  outlineStyle={{ borderRadius: 12 }}
-                />
-              </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 6 }}
-              >
-                {PRESET_EMOJIS.map((e) => (
-                  <Pressable
-                    key={e}
-                    onPress={() => setDraftEmoji(e)}
-                    style={[
-                      styles.emojiChip,
-                      {
-                        backgroundColor: draftEmoji === e ? palette.glassIndigo : palette.pillBg,
-                        borderColor: draftEmoji === e ? palette.accentIndigo : palette.glassBorder,
-                      },
-                    ]}
-                  >
-                    <Text style={{ fontSize: 18 }}>{e}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <TextInput
-                label="Category (optional)"
-                mode="outlined"
-                value={draftCategory}
-                onChangeText={setDraftCategory}
-                outlineStyle={{ borderRadius: 12 }}
+        <View style={styles.rightRow}>
+          <AppButton
+            variant="icon"
+            icon="cog-outline"
+            accessibilityLabel="Settings"
+            onPress={() => setSettingsOpen(true)}
+          />
+          <AppMenu
+            renderAnchor={(openMenu) => (
+              <AppButton
+                variant="icon"
+                icon="dots-vertical"
+                accessibilityLabel="Desk options"
+                onPress={openMenu}
               />
-            </Dialog.Content>
-            <Dialog.Actions>
-              <Button onPress={() => setEditOpen(false)}>Cancel</Button>
-              <Button
-                mode="contained"
-                buttonColor={palette.accentIndigo}
-                textColor={palette.onPrimary}
-                style={{ borderRadius: 999 }}
-                loading={updateDeskMut.isPending}
-                disabled={!draftTitle.trim() || updateDeskMut.isPending}
-                onPress={saveEdit}
+            )}
+            items={[
+              {
+                label: 'Rename & emoji',
+                icon: 'pencil-outline',
+                onPress: openEdit,
+              },
+              {
+                label: desk?.archived ? 'Unarchive Desk' : 'Archive Desk',
+                icon: desk?.archived ? 'archive-arrow-up-outline' : 'archive-outline',
+                onPress: async () => {
+                  if (!desk) return;
+                  await updateDeskMut.mutateAsync({
+                    id: desk.id,
+                    archived: !desk.archived,
+                  });
+                  showToast(desk.archived ? 'Desk restored' : 'Desk archived');
+                },
+              },
+              {
+                label: 'Delete Desk',
+                icon: 'delete-outline',
+                danger: true,
+                onPress: () => setDeleteConfirmOpen(true),
+              },
+            ]}
+          />
+        </View>
+      </View>
+
+      <View style={styles.body}>
+        {isLoading ? (
+          <View style={styles.statePad}>
+            <Skeleton label="Loading Desk..." />
+          </View>
+        ) : isError ? (
+          <View style={styles.statePad}>
+            <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
+          </View>
+        ) : (
+          <DeskLayout deskId={deskId} />
+        )}
+      </View>
+
+      <SettingsPopup visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
+
+      <AppDialog
+        visible={editOpen}
+        onDismiss={() => setEditOpen(false)}
+        title="Edit Desk"
+        maxWidth={480}
+        actions={
+          <View style={styles.dialogActions}>
+            <AppButton variant="text" label="Cancel" onPress={() => setEditOpen(false)} />
+            <AppButton
+              variant="filled"
+              label="Save"
+              loading={updateDeskMut.isPending}
+              disabled={!draftTitle.trim() || updateDeskMut.isPending}
+              onPress={saveEdit}
+            />
+          </View>
+        }
+      >
+        <View style={styles.dialogBody}>
+          <View style={styles.editRow}>
+            <TextInput
+              label="Emoji"
+              mode="outlined"
+              value={draftEmoji}
+              onChangeText={(t) => setDraftEmoji(t.slice(0, 4))}
+              style={styles.emojiInput}
+              contentStyle={styles.emojiContent}
+            />
+            <TextInput
+              label="Desk name"
+              mode="outlined"
+              value={draftTitle}
+              onChangeText={setDraftTitle}
+              style={styles.flex1}
+            />
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.emojiRow}>
+            {PRESET_EMOJIS.map((e) => (
+              <Pressable
+                key={e}
+                onPress={() => setDraftEmoji(e)}
+                style={[
+                  styles.emojiChip,
+                  {
+                    backgroundColor: draftEmoji === e ? tokens.primaryContainer : tokens.surface2,
+                    borderColor: draftEmoji === e ? tokens.primary : tokens.border,
+                    borderRadius: radius.sm,
+                  },
+                ]}
               >
-                Save
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-        </Portal>
-      </SafeAreaView>
-    </AmbientBackdrop>
+                <AppText variant="body">{e}</AppText>
+              </Pressable>
+            ))}
+          </ScrollView>
+          <TextInput
+            label="Category (optional)"
+            mode="outlined"
+            value={draftCategory}
+            onChangeText={setDraftCategory}
+          />
+        </View>
+      </AppDialog>
+
+      <ConfirmDialog
+        visible={deleteConfirmOpen}
+        onDismiss={() => setDeleteConfirmOpen(false)}
+        title="Delete Desk?"
+        message={`Type DELETE to permanently remove "${desk?.title ?? 'this Desk'}" and all uploaded sources, embeddings, and Studio items.`}
+        confirmLabel="Delete"
+        danger
+        confirmWord="DELETE"
+        loading={deleteDeskMut.isPending}
+        onConfirm={handleDeleteDesk}
+      />
+    </SafeAreaView>
   );
 }
 
@@ -262,56 +241,37 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderBottomWidth: 1,
-    gap: 10,
+    gap: 8,
   },
   leftRow: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
     minWidth: 0,
   },
   rightRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 4,
   },
-  iconPill: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  headerEmoji: {
-    fontSize: 22,
-  },
-  title: {
-    fontWeight: '600',
-    flexShrink: 1,
-  },
-  metaPill: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-  },
+  headerEmoji: { fontSize: 20 },
+  title: { flexShrink: 1 },
   body: { flex: 1 },
-  statePad: { padding: 16 },
-  editRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
+  statePad: { flex: 1, padding: 16, justifyContent: 'center' },
+  dialogBody: { gap: 12 },
+  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
+  editRow: { flexDirection: 'row', gap: 10 },
+  emojiInput: { width: 72 },
+  emojiContent: { textAlign: 'center', fontSize: 22 },
+  flex1: { flex: 1 },
+  emojiRow: { gap: 6 },
   emojiChip: {
-    width: 38,
-    height: 38,
-    borderRadius: 12,
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
   },
 });

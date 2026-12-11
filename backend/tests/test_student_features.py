@@ -151,5 +151,34 @@ def test_image_validation_vision_parse_page_viewer_and_chat_modes(tmp_path: Path
         )
         assert r3.status_code == 200
         assert "accurately" in r3.json()["assistant_message"]["content"]
+
+        # Source rename & exclude/include toggle in chat retrieval
+        ren_res = client.patch(f"/sources/{source_id}", json={"name": "Lecture 1 Whiteboard"})
+        assert ren_res.status_code == 200, ren_res.text
+        assert ren_res.json()["name"] == "Lecture 1 Whiteboard"
+
+        excl_res = client.patch(f"/sources/{source_id}", json={"included": False})
+        assert excl_res.status_code == 200
+        assert excl_res.json()["included"] is False
+        r4 = client.post(
+            f"/desks/{desk_id}/chat",
+            json={"message": "What is Newton's second law?", "mode": "normal", "stream": False},
+        )
+        assert r4.status_code == 200
+        assert r4.json()["assistant_message"]["content"] == "Not found in your sources."
+
+        incl_res = client.patch(f"/sources/{source_id}", json={"included": True})
+        assert incl_res.status_code == 200
+        assert incl_res.json()["included"] is True
+        r5 = client.post(
+            f"/desks/{desk_id}/chat",
+            json={"message": "Force pushes objects faster", "mode": "feynman", "stream": False},
+        )
+        assert r5.status_code == 200
+        assert r5.json()["assistant_message"]["citations"][0]["source_name"] == "Lecture 1 Whiteboard"
+
+        state["user"] = AuthenticatedUser(uid="other-user", email="o@uni.edu", name="Other")
+        assert client.patch(f"/sources/{source_id}", json={"name": "Hacked"}).status_code == 404
+        state["user"] = AuthenticatedUser(uid="user-s", email="s@uni.edu", name="Student")
     finally:
         app.dependency_overrides.clear()
