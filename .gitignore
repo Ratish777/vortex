@@ -1,5 +1,6 @@
 # Environments & secrets
 .env
+**/.env
 .env.local
 .env.*.local
 *firebase-adminsdk*.json
