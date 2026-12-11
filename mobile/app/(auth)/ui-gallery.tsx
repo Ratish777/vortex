@@ -35,6 +35,7 @@ import {
   STUDIO_TOOL_BUTTONS,
   StudioToolGrid,
 } from '../../components/desk/StudioPanel';
+import { SettingsPopup } from '../../components/settings/SettingsPopup';
 import type { ChatMessage, ChatMode, Desk, Job, Source, StudioItem } from '../../lib/api';
 import { useAppStore } from '../../stores/useAppStore';
 import { LIGHT_TOKENS } from '../../theme/tokens';
@@ -294,6 +295,7 @@ export default function UiGalleryScreen() {
   const [sel, setSel] = useState('college');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(true);
 
   const isPhone = width < 600;
   const effectiveCollapsed = width < 1024 ? true : sidebarCollapsed;
@@ -317,7 +319,7 @@ export default function UiGalleryScreen() {
             <AppText variant="body" weight="600">
               📊 Foundations of Data Science
             </AppText>
-            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', maxWidth: '100%' }}>
               <SegmentedControl
                 value={tab}
                 onChange={setTab}
@@ -337,6 +339,13 @@ export default function UiGalleryScreen() {
                   { value: 'dark', label: 'Dark' },
                 ]}
                 style={{ minWidth: 132 }}
+              />
+              <AppButton
+                variant="outline"
+                compact
+                icon="cog-outline"
+                label="Settings"
+                onPress={() => setSettingsOpen(true)}
               />
             </View>
           </View>
@@ -462,7 +471,7 @@ export default function UiGalleryScreen() {
         <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', padding: space.lg, gap: space.md }}>
           <View style={styles.header}>
             <AppText variant="title">Chat Redesign Preview</AppText>
-            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', maxWidth: '100%' }}>
               <SegmentedControl
                 value={tab}
                 onChange={setTab}
@@ -481,6 +490,13 @@ export default function UiGalleryScreen() {
                   { value: 'dark', label: 'Dark' },
                 ]}
                 style={{ minWidth: 132 }}
+              />
+              <AppButton
+                variant="outline"
+                compact
+                icon="cog-outline"
+                label="Settings"
+                onPress={() => setSettingsOpen(true)}
               />
             </View>
           </View>
@@ -541,7 +557,7 @@ export default function UiGalleryScreen() {
                   Your study Desks · {DEMO_DESKS.length}
                 </AppText>
               </View>
-              <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap', maxWidth: '100%' }}>
                 <SegmentedControl
                   value={tab}
                   onChange={setTab}
@@ -738,6 +754,8 @@ export default function UiGalleryScreen() {
           Sheet motion respects the user&apos;s reduce-motion preference.
         </AppText>
       </BottomSheet>
+
+      <SettingsPopup visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} forceModal />
 
       <ConfirmDialog
         visible={confirmOpen}

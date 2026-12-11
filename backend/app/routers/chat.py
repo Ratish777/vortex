@@ -108,6 +108,20 @@ async def list_archived_messages(
     return [message_doc_to_out(d) for d in docs]
 
 
+@router.post("/messages/restore-all")
+async def restore_all_archived_messages(
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> dict[str, int]:
+    """Restore all archived chat messages for the authenticated user."""
+    pending = await db.messages.count_documents({"user_id": user.uid, "archived": True})
+    res = await db.messages.update_many(
+        {"user_id": user.uid, "archived": True},
+        {"$set": {"archived": False}},
+    )
+    return {"restored": int(getattr(res, "modified_count", pending))}
+
+
 @router.post("/messages/{message_id}/archive", response_model=MessageOut)
 async def archive_message(
     message_id: str,
@@ -124,6 +138,37 @@ async def archive_message(
     if not updated:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
     return message_doc_to_out(updated)
+
+
+@router.post("/messages/{message_id}/restore", response_model=MessageOut)
+async def restore_message(
+    message_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> MessageOut:
+    """Restore an archived chat message owned by the current user (F3)."""
+    oid = parse_object_id(message_id)
+    updated = await db.messages.find_one_and_update(
+        {"_id": oid, "user_id": user.uid},
+        {"$set": {"archived": False}},
+        return_document=ReturnDocument.AFTER,
+    )
+    if not updated:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
+    return message_doc_to_out(updated)
+
+
+@router.delete("/messages/{message_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_message_route(
+    message_id: str,
+    user: AuthenticatedUser = Depends(get_current_user),
+    db: AsyncIOMotorDatabase = Depends(get_db),
+) -> None:
+    """Delete a single chat message owned by the current user (F3)."""
+    oid = parse_object_id(message_id)
+    res = await db.messages.delete_one({"_id": oid, "user_id": user.uid})
+    if int(getattr(res, "deleted_count", 0)) == 0:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Message not found")
 
 
 @router.post("/stt")

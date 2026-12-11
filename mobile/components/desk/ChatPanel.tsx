@@ -1,5 +1,5 @@
 import { AudioModule, RecordingPresets, useAudioRecorder } from 'expo-audio';
-import { type ComponentRef, useRef, useState } from 'react';
+import { type ComponentRef, useEffect, useRef, useState } from 'react';
 import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
@@ -17,6 +17,7 @@ import {
   type Citation,
 } from '../../lib/api';
 import { pickStudyDocument } from '../../lib/filePicker';
+import { useAppStore } from '../../stores/useAppStore';
 import { useTokens } from '../../theme/useTokens';
 import {
   AppButton,
@@ -34,6 +35,7 @@ import { CitationReaderDialog } from './CitationReaderDialog';
 export function ChatPanel({ deskId }: { deskId: string }) {
   const { tokens, space, chatWidth } = useTokens();
   const { showToast } = useToast();
+  const defaultChatMode = useAppStore((s) => s.defaultChatMode);
   const { data: messages, isLoading, isError, error, refetch } = useMessages(deskId);
   const { data: outline } = useOutline(deskId);
   const archiveMut = useArchiveMessage(deskId);
@@ -55,7 +57,11 @@ export function ChatPanel({ deskId }: { deskId: string }) {
   const [showScrollLatest, setShowScrollLatest] = useState(false);
 
   const [input, setInput] = useState('');
-  const [studyMode, setStudyMode] = useState<ChatMode>('normal');
+  const [studyMode, setStudyMode] = useState<ChatMode>(defaultChatMode);
+
+  useEffect(() => {
+    setStudyMode(defaultChatMode);
+  }, [defaultChatMode]);
   const [selectedChapterId, setSelectedChapterId] = useState<string>('');
   const [selectedCitation, setSelectedCitation] = useState<Citation | null>(null);
   const [voiceNote, setVoiceNote] = useState('');

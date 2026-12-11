@@ -80,27 +80,66 @@ async def test_tool_route(
 async def storage_usage(
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
-) -> dict[str, int]:
-    """Return user's uploaded file bytes and item counts."""
+) -> dict[str, Any]:
+    """Return user's uploaded file bytes, counts, and per-Desk breakdown."""
+    desks = await db.desks.find({"user_id": user.uid}).to_list(length=500)
     sources = await db.sources.find({"user_id": user.uid}).to_list(length=2000)
-    desks_count = await db.desks.count_documents({"user_id": user.uid})
-    studio_count = await db.studio_items.count_documents({"user_id": user.uid})
-    messages_count = await db.messages.count_documents({"user_id": user.uid})
+    studio_items = await db.studio_items.find({"user_id": user.uid}).to_list(length=2000)
+    messages = await db.messages.find({"user_id": user.uid}).to_list(length=5000)
+
+    desk_stats: dict[str, dict[str, Any]] = {}
+    for d in desks:
+        did = str(d["_id"])
+        desk_stats[did] = {
+            "desk_id": did,
+            "title": d.get("title", "Desk"),
+            "emoji": d.get("emoji", "📘"),
+            "files_bytes": 0,
+            "audio_bytes": 0,
+            "source_count": 0,
+            "studio_count": 0,
+            "message_count": 0,
+        }
+
+    for s in sources:
+        did = s.get("desk_id", "")
+        sz = int(s.get("size", 0))
+        if did in desk_stats:
+            desk_stats[did]["files_bytes"] += sz
+            desk_stats[did]["source_count"] += 1
+
+    for st in studio_items:
+        did = st.get("desk_id", "")
+        if did in desk_stats:
+            desk_stats[did]["studio_count"] += 1
+            if st.get("audio_key"):
+                desk_stats[did]["audio_bytes"] += 120000
+
+    for m in messages:
+        did = m.get("desk_id", "")
+        if did in desk_stats:
+            desk_stats[did]["message_count"] += 1
+
     bytes_used = sum(int(s.get("size", 0)) for s in sources)
     return {
         "bytes_used": bytes_used,
-        "desk_count": int(desks_count),
+        "desk_count": len(desks),
         "source_count": len(sources),
-        "studio_count": int(studio_count),
-        "message_count": int(messages_count),
+        "studio_count": len(studio_items),
+        "message_count": len(messages),
+        "desks": list(desk_stats.values()),
     }
 
 
 @router.delete("/history")
 async def delete_history(
+    desk_id: str | None = None,
     user: AuthenticatedUser = Depends(get_current_user),
     db: AsyncIOMotorDatabase = Depends(get_db),
 ) -> dict[str, int]:
-    """Clear all chat messages for the authenticated user."""
-    res = await db.messages.delete_many({"user_id": user.uid})
+    """Clear chat messages for the authenticated user (optionally scoped to one Desk)."""
+    filt: dict[str, Any] = {"user_id": user.uid}
+    if desk_id:
+        filt["desk_id"] = desk_id
+    res = await db.messages.delete_many(filt)
     return {"deleted_messages": int(getattr(res, "deleted_count", 0))}

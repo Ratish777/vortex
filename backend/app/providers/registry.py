@@ -121,9 +121,16 @@ def build_llm_chain(
         return FailoverLLM([available["ollama"]] if "ollama" in available else [])
 
     preferred = ((user_settings or {}).get("tools") or {}).get("llm", "")
-    order = [p.strip().lower() for p in settings.failover_order.split(",") if p.strip()]
+    user_order = (user_settings or {}).get("failover_order")
+    if isinstance(user_order, list) and user_order:
+        order = [str(p).strip().lower() for p in user_order if str(p).strip().lower() in available]
+    else:
+        order = [p.strip().lower() for p in settings.failover_order.split(",") if p.strip()]
     if preferred and preferred in available:
         order = [preferred] + [p for p in order if p != preferred]
+    for fallback_name in ("gemini", "openrouter", "ollama"):
+        if fallback_name in available and fallback_name not in order:
+            order.append(fallback_name)
 
     chain = [available[name] for name in order if name in available]
     return FailoverLLM(chain)
@@ -142,11 +149,18 @@ async def get_tools_catalog(user_settings: dict[str, Any] | None = None) -> dict
     """Return available providers per stage with online/offline badges for Settings > Tools and models."""
     settings = get_settings()
     selected = (user_settings or {}).get("tools") or {}
+    failover_order = (user_settings or {}).get("failover_order") or [
+        p.strip().lower() for p in settings.failover_order.split(",") if p.strip()
+    ]
     catalog = {
         "llm": [
             {"id": "gemini", "label": f"Gemini ({settings.llm_main or 'cloud'})", "mode": "online"},
             {"id": "openrouter", "label": f"OpenRouter ({settings.openrouter_model})", "mode": "online"},
             {"id": "ollama", "label": f"Ollama ({settings.ollama_model or 'qwen2.5:3b'})", "mode": "offline"},
+        ],
+        "light_model": [
+            {"id": "gemini", "label": f"Gemini Light ({settings.llm_light or settings.llm_main or 'flash-lite'})", "mode": "online"},
+            {"id": "ollama", "label": f"Ollama Local ({settings.ollama_model or 'qwen2.5:3b'})", "mode": "offline"},
         ],
         "embedder": [
             {"id": "gemini", "label": f"Gemini ({settings.embed_model}:{settings.embed_dims})", "mode": "online"},
@@ -156,8 +170,9 @@ async def get_tools_catalog(user_settings: dict[str, Any] | None = None) -> dict
             {"id": "llm_light", "label": "Gemini Flash-Lite Reranker", "mode": "online"},
             {"id": "local_lexical", "label": "Local Cross-Encoder / Lexical", "mode": "offline"},
         ],
-        "parser": [
-            {"id": "pymupdf", "label": "PyMuPDF + python-docx/pptx", "mode": "offline"},
+        "ocr": [
+            {"id": "gemini_vision", "label": "Gemini Vision Captions", "mode": "online"},
+            {"id": "tesseract", "label": "Tesseract OCR (local)", "mode": "offline"},
         ],
         "tts": [
             {"id": "gemini_tts", "label": "Gemini TTS (cloud default)", "mode": "online"},
@@ -167,12 +182,26 @@ async def get_tools_catalog(user_settings: dict[str, Any] | None = None) -> dict
             {"id": "gemini_stt", "label": "Gemini Audio STT", "mode": "online"},
             {"id": "faster_whisper", "label": "faster-whisper (local)", "mode": "offline"},
         ],
-        "ocr": [
-            {"id": "gemini_vision", "label": "Gemini Vision Captions", "mode": "online"},
-            {"id": "tesseract", "label": "Tesseract OCR (local)", "mode": "offline"},
+        "vector_store": [
+            {"id": "atlas_vector", "label": "MongoDB Atlas Vector + Numpy Fallback", "mode": "offline"},
+        ],
+        "parser": [
+            {"id": "pymupdf", "label": "PyMuPDF + python-docx/pptx", "mode": "offline"},
         ],
     }
-    return {"selected": selected, "stages": catalog}
+    active_models = {
+        "chat_model": settings.llm_main or "gemini",
+        "light_model": settings.llm_light or settings.llm_main or "gemini-flash-lite",
+        "cloud_embed": f"{settings.embed_model}:{settings.embed_dims}",
+        "local_embed": settings.local_embed_model or "BAAI/bge-small-en-v1.5",
+        "ollama_model": settings.ollama_model or "qwen2.5:3b",
+    }
+    return {
+        "selected": selected,
+        "failover_order": failover_order,
+        "active_models": active_models,
+        "stages": catalog,
+    }
 
 
 async def test_provider_health(provider_id: str) -> ProviderHealth:

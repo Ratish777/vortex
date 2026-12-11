@@ -1,145 +1,116 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Divider, Text, useTheme } from 'react-native-paper';
-import { StatusChip } from '../../../components/common/StatusChip';
-import {
-  SettingsGroup,
-  SettingsRowHeader,
-  SettingsShell,
-} from '../../../components/settings/SettingsShell';
+import { SETTINGS_NAV_ITEMS } from '../../../components/settings/SettingsNavConfig';
+import { SettingsShell } from '../../../components/settings/SettingsShell';
+import { AppButton } from '../../../components/ui/AppButton';
+import { AppCard } from '../../../components/ui/AppCard';
+import { ConfirmDialog } from '../../../components/ui/AppDialog';
+import { AppText } from '../../../components/ui/AppText';
+import { Avatar } from '../../../components/ui/Avatar';
 import { signOutUser } from '../../../lib/auth';
-import { getVortexPalette } from '../../../lib/theme';
+import { cache } from '../../../lib/cache';
 import { useAppStore } from '../../../stores/useAppStore';
+import { useTokens } from '../../../theme/useTokens';
+
+const GROUPS = ['Account', 'App Preferences', 'Data & System'] as const;
 
 export default function SettingsIndexScreen() {
   const router = useRouter();
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+  const { tokens, radius } = useTokens();
   const user = useAppStore((s) => s.user);
-  const themeMode = useAppStore((s) => s.themeMode);
-
-  const navRow = (
-    title: string,
-    description: string | undefined,
-    icon: keyof typeof MaterialCommunityIcons.glyphMap,
-    route: string,
-    tone: 'indigo' | 'violet' = 'indigo',
-    badge?: string,
-  ) => (
-    <Pressable
-      onPress={() => router.push(route as never)}
-      style={({ pressed }) => [styles.pressRow, { opacity: pressed ? 0.75 : 1 }]}
-    >
-      <SettingsRowHeader
-        icon={icon}
-        title={title}
-        description={description}
-        tone={tone}
-        right={
-          <View style={styles.rightWrap}>
-            {badge ? <StatusChip label={badge} /> : null}
-            <MaterialCommunityIcons name="chevron-right" size={20} color={palette.textSecondary} />
-          </View>
-        }
-      />
-    </Pressable>
-  );
+  const [signOutOpen, setSignOutOpen] = useState(false);
 
   return (
-    <SettingsShell
-      title="Settings"
-      subtitle="Manage your profile, multi-user accounts, policies, and app preferences."
-      icon="cog-outline"
-    >
-      <SettingsGroup title="My Profile" tint="indigo">
-        {navRow(
-          user?.name || 'Student Profile',
-          user?.email || user?.uid || 'View college, course, and account summary',
-          'account-circle-outline',
-          '/(main)/settings/profile',
-          'indigo',
-        )}
-      </SettingsGroup>
+    <SettingsShell title="Settings" icon="cog-outline">
+      <AppCard>
+        <View style={styles.profileHeader}>
+          <Avatar name={user?.name || user?.email || 'Student'} size={44} />
+          <View style={styles.flex1}>
+            <AppText variant="body" weight="600" numberOfLines={1}>
+              {user?.name || 'Student'}
+            </AppText>
+            <AppText variant="small" color="muted" numberOfLines={1}>
+              {user?.email || 'Signed in'}
+            </AppText>
+          </View>
+        </View>
+      </AppCard>
 
-      <SettingsGroup title="Accounts">
-        {navRow(
-          'Add or switch account',
-          'Isolated local cache and MongoDB workspace per user',
-          'account-switch-outline',
-          '/(main)/settings/accounts',
-          'violet',
-        )}
-      </SettingsGroup>
+      {GROUPS.map((groupName) => {
+        const items = SETTINGS_NAV_ITEMS.filter((i) => i.group === groupName);
+        return (
+          <View key={groupName} style={styles.group}>
+            <AppText variant="caption" weight="600" color="muted">
+              {groupName.toUpperCase()}
+            </AppText>
+            <AppCard style={styles.groupCard}>
+              {items.map((item, idx) => (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  onPress={() => router.push(item.route as never)}
+                  style={({ pressed }) => [
+                    styles.navRow,
+                    idx > 0 && { borderTopWidth: 1, borderTopColor: tokens.border },
+                    pressed && { backgroundColor: tokens.surface2, borderRadius: radius.sm },
+                  ]}
+                >
+                  <MaterialCommunityIcons name={item.icon} size={20} color={tokens.primary} />
+                  <View style={styles.flex1}>
+                    <AppText variant="body" weight="500">
+                      {item.label}
+                    </AppText>
+                    <AppText variant="caption" color="muted" numberOfLines={1}>
+                      {item.subtitle}
+                    </AppText>
+                  </View>
+                  <MaterialCommunityIcons name="chevron-right" size={20} color={tokens.textMuted} />
+                </Pressable>
+              ))}
+            </AppCard>
+          </View>
+        );
+      })}
 
-      <SettingsGroup title="Account & Security">
-        {navRow(
-          'Security, login & App Policies',
-          'Privacy controls, SSRF/upload rules, Firebase auth',
-          'shield-lock-outline',
-          '/(main)/settings/account/security',
-          'indigo',
-        )}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow(
-          'Account details',
-          'Name, age, college, course',
-          'card-account-details-outline',
-          '/(main)/settings/account/details',
-          'indigo',
-        )}
-      </SettingsGroup>
+      <AppButton
+        variant="outline"
+        danger
+        icon="logout"
+        label="Sign out"
+        onPress={() => setSignOutOpen(true)}
+      />
 
-      <SettingsGroup title="App Preferences">
-        {navRow(
-          'Appearance',
-          'Dark slate, light frost, or system default',
-          'theme-light-dark',
-          '/(main)/settings/app/appearance',
-          'violet',
-          themeMode,
-        )}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow('Notifications', 'Study & indexing alerts', 'bell-outline', '/(main)/settings/app/notifications', 'violet')}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow('Voice & Audio', 'Audio overview narration style', 'microphone-outline', '/(main)/settings/app/voice', 'violet')}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow('Storage & Cache', 'Workspace usage & offline cache', 'database-outline', '/(main)/settings/app/storage', 'indigo')}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow('Archived chats', 'Saved messages from Desk threads', 'archive-outline', '/(main)/settings/app/archived', 'indigo')}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow(
-          'History and data',
-          'Local-only mode, JSON export & full wipe',
-          'history',
-          '/(main)/settings/app/history',
-          'indigo',
-        )}
-        <Divider style={{ opacity: 0.18 }} />
-        {navRow('Tools and models', 'Cloud & offline AI model selection', 'tune-variant', '/(main)/settings/app/tools', 'violet')}
-      </SettingsGroup>
-
-      <SettingsGroup title="Session" tint="danger">
-        <Button
-          mode="text"
-          icon="logout"
-          textColor={palette.danger}
-          onPress={() => signOutUser()}
-        >
-          Sign out of Vortex
-        </Button>
-      </SettingsGroup>
+      <ConfirmDialog
+        visible={signOutOpen}
+        onDismiss={() => setSignOutOpen(false)}
+        title="Sign out?"
+        message="This wipes cached offline study data for this account on this device and returns to login."
+        confirmLabel="Sign out"
+        danger
+        onConfirm={async () => {
+          if (user?.uid) {
+            await cache.deleteByPrefix(`${user.uid}:`);
+          }
+          setSignOutOpen(false);
+          await signOutUser();
+        }}
+      />
     </SettingsShell>
   );
 }
 
 const styles = StyleSheet.create({
-  pressRow: {
-    paddingVertical: 2,
-  },
-  rightWrap: {
+  profileHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  flex1: { flex: 1, minWidth: 0 },
+  group: { gap: 8 },
+  groupCard: { paddingVertical: 4 },
+  navRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 12,
+    paddingVertical: 12,
+    minHeight: 52,
   },
 });

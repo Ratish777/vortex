@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo import ReturnDocument
 
-from app.auth import AuthenticatedUser, get_current_user
+from app.auth import AuthenticatedUser, _ensure_firebase_app, get_current_user
 from app.db import get_db
 from app.models.user import UserProfile, UserSettings, UserUpdate, user_doc_to_profile
 from app.services.ingestion.pipeline import delete_desk_cascade
@@ -32,6 +32,9 @@ async def get_or_create_user_doc(
         "age": None,
         "college": "",
         "course": "",
+        "year_semester": "",
+        "language": "English",
+        "avatar_data_url": "",
         "settings": UserSettings().model_dump(),
         "created_at": datetime.now(timezone.utc),
     }
@@ -111,6 +114,26 @@ async def export_my_data(
             }
         )
     )
+
+
+@router.post("/me/revoke-sessions", status_code=status.HTTP_200_OK)
+async def revoke_all_sessions(
+    user: AuthenticatedUser = Depends(get_current_user),
+) -> dict[str, Any]:
+    """Revoke all Firebase refresh tokens so active devices must sign in again."""
+    try:
+        from firebase_admin import auth as firebase_auth
+
+        app = _ensure_firebase_app()
+        if app is None:
+            return {
+                "revoked": False,
+                "detail": "Firebase Admin credentials are not configured on this server.",
+            }
+        firebase_auth.revoke_refresh_tokens(user.uid)
+        return {"revoked": True, "detail": "All active refresh tokens have been revoked."}
+    except Exception as exc:
+        return {"revoked": False, "detail": str(exc)}
 
 
 @router.delete("/me/data", status_code=status.HTTP_200_OK)

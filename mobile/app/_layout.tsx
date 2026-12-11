@@ -88,10 +88,19 @@ function AuthGate() {
         setUser(sessionUser);
         upsertRecentAccount(sessionUser).catch(() => {});
         try {
+          const cachedSettings = await cache.get<Record<string, unknown>>(
+            `${fbUser.uid}:settings_cache`,
+          );
+          if (cachedSettings) {
+            useAppStore.getState().applyUserSettings(cachedSettings);
+          }
           const profile = await verifyAuth();
-          if (profile.settings?.appearance) {
-            setThemeMode(profile.settings.appearance);
-            cache.set(THEME_CACHE_KEY, profile.settings.appearance).catch(() => {});
+          if (profile.settings) {
+            useAppStore.getState().applyUserSettings(profile.settings);
+            cache.set(`${fbUser.uid}:settings_cache`, profile.settings).catch(() => {});
+            if (profile.settings.appearance) {
+              cache.set(THEME_CACHE_KEY, profile.settings.appearance).catch(() => {});
+            }
           }
         } catch {
           // Backend may be offline; session still persists in Firebase.

@@ -11,12 +11,55 @@ export interface HealthResponse {
 }
 
 export interface UserSettings {
+  schema_version?: number;
   appearance: 'system' | 'light' | 'dark';
+  accent_preset?: 'indigo' | 'violet' | 'teal' | 'blue' | 'emerald' | 'rose';
+  font_size?: 'small' | 'medium' | 'large' | 'xlarge';
+  density?: 'comfortable' | 'compact';
+  default_view?: 'tile' | 'list';
+  chat_width?: 'standard' | 'wide';
+  reduce_motion?: boolean;
+
   notifications: boolean;
+  reminder_time?: string;
+  reminder_days?: string[];
+  cards_due_alerts?: boolean;
+  job_finished_alerts?: boolean;
+  quiet_hours_start?: string;
+  quiet_hours_end?: string;
+
   voice: string;
+  voice_speed?: number;
+  auto_read?: boolean;
+  mic_language?: string;
+  talk_mode?: 'tap' | 'hold';
+  stt_engine?: 'whisper' | 'device';
+
+  default_chat_mode?: 'normal' | 'step_by_step' | 'quiz_me' | 'feynman';
+  answer_style?: 'concise' | 'detailed';
+  explanation_level?: 'school' | 'college' | 'expert';
+  exam_marks?: 2 | 5 | 10;
+  response_language?: string;
+  custom_instructions?: string;
+  flashcard_daily_limit?: number;
+  default_quiz_length?: number;
+  default_quiz_difficulty?: 'easy' | 'medium' | 'hard';
+
   local_only: boolean;
   privacy_accepted: boolean;
   tools: Record<string, string>;
+  failover_order?: string[];
+}
+
+export interface DeskStorageStat {
+  desk_id: string;
+  title: string;
+  emoji: string;
+  files_bytes: number;
+  audio_bytes: number;
+  source_count: number;
+  studio_count: number;
+  message_count: number;
 }
 
 export interface StorageUsage {
@@ -25,6 +68,7 @@ export interface StorageUsage {
   source_count: number;
   studio_count: number;
   message_count: number;
+  desks?: DeskStorageStat[];
 }
 
 export interface UserProfile {
@@ -35,6 +79,9 @@ export interface UserProfile {
   age: number | null;
   college: string;
   course: string;
+  year_semester?: string;
+  language?: string;
+  avatar_data_url?: string;
   settings: UserSettings;
   created_at: string;
 }
@@ -159,6 +206,8 @@ export interface ToolOption {
 
 export interface ToolsCatalogResponse {
   selected: Record<string, string>;
+  failover_order?: string[];
+  active_models?: Record<string, string>;
   stages: Record<string, ToolOption[]>;
 }
 
@@ -251,8 +300,21 @@ export function fetchMe(): Promise<UserProfile> {
   return apiFetch<UserProfile>('/me');
 }
 
-export function updateMe(payload: Partial<Pick<UserProfile, 'name' | 'age' | 'college' | 'course'>>): Promise<UserProfile> {
+export function updateMe(
+  payload: Partial<
+    Pick<
+      UserProfile,
+      'name' | 'age' | 'college' | 'course' | 'year_semester' | 'language' | 'avatar_data_url'
+    >
+  >,
+): Promise<UserProfile> {
   return apiFetch<UserProfile>('/me', { method: 'PATCH', body: JSON.stringify(payload) });
+}
+
+export function revokeAllSessions(): Promise<{ revoked: boolean; detail: string }> {
+  return apiFetch<{ revoked: boolean; detail: string }>('/me/revoke-sessions', {
+    method: 'POST',
+  });
 }
 
 export function fetchSettings(): Promise<UserSettings> {
@@ -419,6 +481,18 @@ export function archiveMessage(messageId: string): Promise<ChatMessage> {
   return apiFetch<ChatMessage>(`/messages/${messageId}/archive`, { method: 'POST' });
 }
 
+export function restoreMessage(messageId: string): Promise<ChatMessage> {
+  return apiFetch<ChatMessage>(`/messages/${messageId}/restore`, { method: 'POST' });
+}
+
+export function restoreAllMessages(): Promise<{ restored: number }> {
+  return apiFetch<{ restored: number }>('/messages/restore-all', { method: 'POST' });
+}
+
+export function deleteMessage(messageId: string): Promise<void> {
+  return apiFetch<void>(`/messages/${messageId}`, { method: 'DELETE' });
+}
+
 export type ChatMode = 'normal' | 'step_by_step' | 'quiz_me' | 'feynman';
 
 export interface SourcePageResponse {
@@ -554,8 +628,9 @@ export function exportMyData(): Promise<Record<string, unknown>> {
   return apiFetch<Record<string, unknown>>('/me/export');
 }
 
-export function deleteHistory(): Promise<{ deleted_messages: number }> {
-  return apiFetch<{ deleted_messages: number }>('/history', { method: 'DELETE' });
+export function deleteHistory(deskId?: string): Promise<{ deleted_messages: number }> {
+  const suffix = deskId ? `?desk_id=${encodeURIComponent(deskId)}` : '';
+  return apiFetch<{ deleted_messages: number }>(`/history${suffix}`, { method: 'DELETE' });
 }
 
 export function deleteMyData(): Promise<{ deleted: boolean; desks_removed: number }> {

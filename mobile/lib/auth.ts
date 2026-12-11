@@ -1,14 +1,20 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
+  EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
+  linkWithPopup,
   onAuthStateChanged,
+  reauthenticateWithCredential,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  unlink,
+  updatePassword,
   updateProfile,
   type Auth,
   type User,
@@ -129,4 +135,48 @@ export async function getIdToken(): Promise<string | null> {
   const auth = getFirebaseAuth();
   if (!auth?.currentUser) return null;
   return auth.currentUser.getIdToken();
+}
+
+export function getLinkedProviderIds(): string[] {
+  const auth = getFirebaseAuth();
+  return (auth?.currentUser?.providerData ?? []).map((p) => p.providerId);
+}
+
+export async function changeUserPassword(
+  currentPassword: string,
+  newPassword: string,
+): Promise<void> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user || !user.email) {
+    throw new Error('No email-authenticated user is signed in.');
+  }
+  const cred = EmailAuthProvider.credential(user.email, currentPassword);
+  await reauthenticateWithCredential(user, cred);
+  await updatePassword(user, newPassword);
+}
+
+export async function linkGoogleAccount(): Promise<void> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user) throw new Error('Sign in first.');
+  if (Platform.OS !== 'web') {
+    throw new Error('Google linking on native Android requires configuring a Google OAuth Client ID.');
+  }
+  await linkWithPopup(user, new GoogleAuthProvider());
+}
+
+export async function unlinkProvider(providerId: string): Promise<void> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (!user) throw new Error('Sign in first.');
+  await unlink(user, providerId);
+}
+
+export async function deleteCurrentAuthUser(): Promise<void> {
+  const auth = getFirebaseAuth();
+  const user = auth?.currentUser;
+  if (user) {
+    await deleteUser(user);
+  }
 }
