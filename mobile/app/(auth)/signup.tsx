@@ -1,15 +1,18 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput, useTheme } from 'react-native-paper';
-import { AmbientBackdrop, GlassCard } from '../../components/common/GlassCard';
+import { TextInput } from 'react-native-paper';
 import { VortexLogo } from '../../components/common/VortexLogo';
+import { AppButton } from '../../components/ui/AppButton';
+import { AppCard } from '../../components/ui/AppCard';
+import { AppText } from '../../components/ui/AppText';
 import { signUpWithEmail } from '../../lib/auth';
-import { getVortexPalette } from '../../lib/theme';
+import { useAppStore } from '../../stores/useAppStore';
+import { useTokens } from '../../theme/useTokens';
 
 export default function SignUpScreen() {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+  const { tokens, isDark } = useTokens();
+  const setThemeMode = useAppStore((s) => s.setThemeMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -29,25 +32,29 @@ export default function SignUpScreen() {
   }
 
   return (
-    <AmbientBackdrop>
+    <View style={[styles.flex, { backgroundColor: tokens.background }]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <GlassCard elevated borderRadius={30} padding={26} style={styles.card}>
+          <View style={styles.themeBar}>
+            <AppButton
+              variant="icon"
+              icon={isDark ? 'white-balance-sunny' : 'moon-waning-crescent'}
+              accessibilityLabel={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+              onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
+            />
+          </View>
+
+          <AppCard style={styles.card}>
             <View style={styles.content}>
-              <VortexLogo size={46} subtitle="Build isolated AI study Desks" />
-              <Text variant="headlineSmall" style={[styles.title, { color: palette.textPrimary }]}>
-                Create Vortex Account
-              </Text>
-              <TextInput
-                label="Name"
-                mode="outlined"
-                value={name}
-                onChangeText={setName}
-                outlineStyle={styles.inputOutline}
-              />
+              <VortexLogo size={44} subtitle="Build isolated AI study Desks" />
+              <AppText variant="display" style={styles.title}>
+                Create Account
+              </AppText>
+
+              <TextInput label="Name" mode="outlined" value={name} onChangeText={setName} />
               <TextInput
                 label="Email"
                 mode="outlined"
@@ -55,7 +62,6 @@ export default function SignUpScreen() {
                 keyboardType="email-address"
                 value={email}
                 onChangeText={setEmail}
-                outlineStyle={styles.inputOutline}
               />
               <TextInput
                 label="Password (6+ characters)"
@@ -63,38 +69,39 @@ export default function SignUpScreen() {
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
-                outlineStyle={styles.inputOutline}
               />
-              <Text variant="bodySmall" style={{ color: palette.textSecondary, paddingHorizontal: 2 }}>
-                We'll send an email verification link to your inbox after sign-up.
-              </Text>
+
+              <AppText variant="caption" color="muted">
+                We&apos;ll send an email verification link to your inbox after sign-up.
+              </AppText>
+
               {error ? (
-                <HelperText type="error" visible>
+                <AppText variant="small" color="danger">
                   {error}
-                </HelperText>
+                </AppText>
               ) : null}
-              <Button
-                mode="contained"
-                onPress={handleSignUp}
+
+              <AppButton
+                variant="filled"
+                label="Sign Up"
                 loading={loading}
                 disabled={loading || !email || password.length < 6}
-                buttonColor={palette.accentIndigo}
-                textColor={palette.onPrimary}
-                style={styles.pillBtn}
-                contentStyle={styles.btnHeight}
-              >
-                Sign Up
-              </Button>
-              <Link href="/(auth)/login" asChild>
-                <Button mode="text" textColor={palette.accentTeal}>
-                  Already have an account? Sign in
-                </Button>
-              </Link>
+                onPress={handleSignUp}
+              />
+
+              <View style={styles.signinRow}>
+                <AppText variant="small" color="muted">
+                  Already have an account?
+                </AppText>
+                <Link href="/(auth)/login" asChild>
+                  <AppButton variant="text" compact label="Sign in" />
+                </Link>
+              </View>
             </View>
-          </GlassCard>
+          </AppCard>
         </ScrollView>
       </KeyboardAvoidingView>
-    </AmbientBackdrop>
+    </View>
   );
 }
 
@@ -105,14 +112,29 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
+    gap: 12,
+  },
+  themeBar: {
+    width: '100%',
+    maxWidth: 440,
+    alignItems: 'flex-end',
   },
   card: {
     width: '100%',
-    maxWidth: 430,
+    maxWidth: 440,
+    padding: 24,
   },
-  content: { gap: 12 },
-  title: { fontWeight: '700', marginTop: 6 },
-  inputOutline: { borderRadius: 16 },
-  pillBtn: { borderRadius: 999 },
-  btnHeight: { height: 46 },
+  content: {
+    gap: 12,
+  },
+  title: {
+    marginTop: 4,
+  },
+  signinRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
 });

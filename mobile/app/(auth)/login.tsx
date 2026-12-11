@@ -1,21 +1,24 @@
 import { Link } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Dialog, HelperText, Portal, Text, TextInput, useTheme } from 'react-native-paper';
-import { AmbientBackdrop, GlassCard } from '../../components/common/GlassCard';
+import { TextInput } from 'react-native-paper';
 import { VortexLogo } from '../../components/common/VortexLogo';
+import { AppButton } from '../../components/ui/AppButton';
+import { AppCard } from '../../components/ui/AppCard';
+import { AppDialog } from '../../components/ui/AppDialog';
+import { AppText } from '../../components/ui/AppText';
 import {
   isFirebaseConfigured,
   sendPasswordReset,
   signInWithEmail,
   signInWithGoogle,
 } from '../../lib/auth';
-import { getVortexPalette, glassDialogStyle } from '../../lib/theme';
 import { useAppStore } from '../../stores/useAppStore';
+import { useTokens } from '../../theme/useTokens';
 
 export default function LoginScreen() {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+  const { tokens, isDark } = useTokens();
+  const setThemeMode = useAppStore((s) => s.setThemeMode);
   const prefillEmail = useAppStore((s) => s.prefillEmail);
   const setPrefillEmail = useAppStore((s) => s.setPrefillEmail);
 
@@ -85,30 +88,40 @@ export default function LoginScreen() {
   }
 
   return (
-    <AmbientBackdrop>
+    <View style={[styles.flex, { backgroundColor: tokens.background }]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-          <GlassCard elevated borderRadius={30} padding={26} style={styles.card}>
+          <View style={styles.themeBar}>
+            <AppButton
+              variant="icon"
+              icon={isDark ? 'white-balance-sunny' : 'moon-waning-crescent'}
+              accessibilityLabel={`Switch to ${isDark ? 'light' : 'dark'} theme`}
+              onPress={() => setThemeMode(isDark ? 'light' : 'dark')}
+            />
+          </View>
+
+          <AppCard style={styles.card}>
             <View style={styles.content}>
               <VortexLogo
-                size={48}
+                size={44}
                 subtitle="Sources, grounded chat & interactive studio"
               />
-              <Text variant="headlineSmall" style={[styles.title, { color: palette.textPrimary }]}>
+              <AppText variant="display" style={styles.title}>
                 Sign in to Vortex
-              </Text>
+              </AppText>
+
               {prefillEmail ? (
-                <HelperText type="info" visible style={{ marginTop: -6 }}>
+                <AppText variant="small" color="primary">
                   Switching account: enter password for {prefillEmail}
-                </HelperText>
+                </AppText>
               ) : null}
               {!configured ? (
-                <HelperText type="info" visible>
+                <AppText variant="caption" color="muted">
                   Add EXPO_PUBLIC_FIREBASE_* keys in .env to enable Firebase sign-in.
-                </HelperText>
+                </AppText>
               ) : null}
 
               <TextInput
@@ -118,7 +131,6 @@ export default function LoginScreen() {
                 keyboardType="email-address"
                 value={email}
                 onChangeText={setEmail}
-                outlineStyle={styles.inputOutline}
               />
               <TextInput
                 label="Password"
@@ -127,105 +139,94 @@ export default function LoginScreen() {
                 value={password}
                 onChangeText={setPassword}
                 onSubmitEditing={handleLogin}
-                outlineStyle={styles.inputOutline}
               />
 
-              <Button
-                mode="text"
-                compact
-                textColor={palette.accentIndigo}
-                onPress={openResetDialog}
-                style={styles.forgotBtn}
-              >
-                Forgot password?
-              </Button>
+              <View style={styles.forgotRow}>
+                <AppButton
+                  variant="text"
+                  compact
+                  label="Forgot password?"
+                  onPress={openResetDialog}
+                />
+              </View>
 
               {error ? (
-                <HelperText type="error" visible>
+                <AppText variant="small" color="danger">
                   {error}
-                </HelperText>
+                </AppText>
               ) : null}
               {resetNotice ? (
-                <HelperText type="info" visible style={{ color: palette.accentIndigo }}>
+                <AppText variant="small" color="primary">
                   {resetNotice}
-                </HelperText>
+                </AppText>
               ) : null}
 
-              <Button
-                mode="contained"
-                onPress={handleLogin}
+              <AppButton
+                variant="filled"
+                label="Sign In"
                 loading={loading}
                 disabled={loading || !email || !password}
-                buttonColor={palette.accentIndigo}
-                textColor={palette.onPrimary}
-                style={styles.pillBtn}
-                contentStyle={styles.btnHeight}
-              >
-                Sign In
-              </Button>
-              <Button
-                mode="outlined"
+                onPress={handleLogin}
+              />
+              <AppButton
+                variant="outline"
                 icon="google"
-                onPress={handleGoogleLogin}
+                label="Continue with Google"
                 disabled={loading}
-                style={[styles.pillBtn, { borderColor: palette.glassBorder }]}
-                contentStyle={styles.btnHeight}
-              >
-                Continue with Google
-              </Button>
+                onPress={handleGoogleLogin}
+              />
 
-              <Link href="/(auth)/signup" asChild>
-                <Button mode="text" textColor={palette.accentTeal}>
-                  Create a new account
-                </Button>
-              </Link>
+              <View style={styles.signupRow}>
+                <AppText variant="small" color="muted">
+                  New to Vortex?
+                </AppText>
+                <Link href="/(auth)/signup" asChild>
+                  <AppButton variant="text" compact label="Create a new account" />
+                </Link>
+              </View>
             </View>
-          </GlassCard>
+          </AppCard>
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <Portal>
-        <Dialog
-          visible={resetOpen}
-          onDismiss={() => setResetOpen(false)}
-          style={glassDialogStyle(palette, 420)}
-        >
-          <Dialog.Title>Reset Password</Dialog.Title>
-          <Dialog.Content style={{ gap: 10 }}>
-            <Text variant="bodySmall" style={{ color: palette.textSecondary, lineHeight: 18 }}>
-              Enter your account email and Firebase will send you a password reset link.
-            </Text>
-            <TextInput
-              label="Account Email"
-              mode="outlined"
-              autoCapitalize="none"
-              keyboardType="email-address"
-              value={resetEmail}
-              onChangeText={setResetEmail}
-              outlineStyle={styles.inputOutline}
-            />
-            {resetErr ? (
-              <HelperText type="error" visible>
-                {resetErr}
-              </HelperText>
-            ) : null}
-          </Dialog.Content>
-          <Dialog.Actions>
-            <Button onPress={() => setResetOpen(false)}>Cancel</Button>
-            <Button
-              mode="contained"
-              buttonColor={palette.accentIndigo}
-              textColor={palette.onPrimary}
+      <AppDialog
+        visible={resetOpen}
+        onDismiss={() => setResetOpen(false)}
+        title="Reset Password"
+        maxWidth={420}
+        actions={
+          <View style={styles.dialogActions}>
+            <AppButton variant="text" label="Cancel" onPress={() => setResetOpen(false)} />
+            <AppButton
+              variant="filled"
+              label="Send Reset Link"
               loading={resetBusy}
               disabled={resetBusy || !resetEmail.trim()}
               onPress={handleSendReset}
-            >
-              Send Reset Link
-            </Button>
-          </Dialog.Actions>
-        </Dialog>
-      </Portal>
-    </AmbientBackdrop>
+            />
+          </View>
+        }
+      >
+        <View style={styles.dialogBody}>
+          <AppText variant="small" color="muted">
+            Enter your account email and Firebase will send you a password reset link.
+          </AppText>
+          <TextInput
+            label="Account Email"
+            mode="outlined"
+            autoCapitalize="none"
+            keyboardType="email-address"
+            value={resetEmail}
+            onChangeText={setResetEmail}
+          />
+          {resetErr ? (
+            <AppText variant="small" color="danger">
+              {resetErr}
+            </AppText>
+          ) : null}
+        </View>
+      </AppDialog>
+    </View>
   );
 }
 
@@ -236,29 +237,35 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 20,
+    gap: 12,
+  },
+  themeBar: {
+    width: '100%',
+    maxWidth: 440,
+    alignItems: 'flex-end',
   },
   card: {
     width: '100%',
-    maxWidth: 430,
+    maxWidth: 440,
+    padding: 24,
   },
   content: {
     gap: 12,
   },
   title: {
-    fontWeight: '700',
-    marginTop: 6,
+    marginTop: 4,
   },
-  inputOutline: {
-    borderRadius: 16,
-  },
-  pillBtn: {
-    borderRadius: 999,
-  },
-  btnHeight: {
-    height: 46,
-  },
-  forgotBtn: {
-    alignSelf: 'flex-end',
+  forgotRow: {
+    alignItems: 'flex-end',
     marginTop: -4,
   },
+  signupRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    marginTop: 4,
+  },
+  dialogBody: { gap: 10 },
+  dialogActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
 });
