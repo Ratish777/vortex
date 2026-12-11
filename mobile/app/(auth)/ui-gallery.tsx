@@ -26,10 +26,48 @@ import {
   Tooltip,
   useToast,
 } from '../../components/ui';
-import type { Desk } from '../../lib/api';
+import { ChatComposer } from '../../components/desk/ChatComposer';
+import { ChatMessageItem } from '../../components/desk/ChatMessageItem';
+import type { ChatMessage, ChatMode, Desk } from '../../lib/api';
 import { useAppStore } from '../../stores/useAppStore';
 import { LIGHT_TOKENS } from '../../theme/tokens';
 import { useTokens } from '../../theme/useTokens';
+
+const DEMO_MESSAGES: ChatMessage[] = [
+  {
+    id: 'm1',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    role: 'user',
+    content: 'Compare PCA and SVD and show the reconstruction formula.',
+    citations: [],
+    provider_used: '',
+    archived: false,
+    created_at: new Date().toISOString(),
+  },
+  {
+    id: 'm2',
+    desk_id: 'demo-1',
+    user_id: 'preview',
+    role: 'assistant',
+    content:
+      '## Singular Value Decomposition & PCA\n- **SVD** factorizes any matrix into orthogonal bases and singular values [1].\n- **PCA** centers the data first and keeps the top singular vectors.\n\n$$A = U \\Sigma V^T$$\n\n| Method | Input | Complexity |\n| --- | --- | --- |\n| SVD | Any matrix | O(mn^2) |\n| PCA | Covariance | O(nd^2) |\n\n```python\nu, s, vt = np.linalg.svd(X_centered)\n```',
+    citations: [
+      {
+        index: 1,
+        chunk_id: 'c1',
+        source_id: 's1',
+        source_name: 'FODS text book.pdf',
+        page: 112,
+        chapter: 'Ch 5 · Dimensionality Reduction',
+        excerpt: 'Every real matrix admits a singular value decomposition.',
+      },
+    ],
+    provider_used: 'ollama',
+    archived: false,
+    created_at: new Date().toISOString(),
+  },
+];
 
 const DEMO_DESKS: Desk[] = [
   {
@@ -82,7 +120,9 @@ export default function UiGalleryScreen() {
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState<'primitives' | 'dashboard'>('dashboard');
+  const [tab, setTab] = useState<'chat' | 'dashboard' | 'primitives'>('chat');
+  const [chatText, setChatText] = useState('');
+  const [chatMode, setChatMode] = useState<ChatMode>('normal');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(width < 1024);
   const [viewMode, setViewMode] = useState<'tile' | 'list'>('tile');
   const [searchQ, setSearchQ] = useState('');
@@ -98,7 +138,56 @@ export default function UiGalleryScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: tokens.background }]}>
-      {tab === 'dashboard' ? (
+      {tab === 'chat' ? (
+        <View style={{ flex: 1, maxWidth: 820, width: '100%', alignSelf: 'center', padding: space.lg, gap: space.md }}>
+          <View style={styles.header}>
+            <AppText variant="title">Chat Redesign Preview</AppText>
+            <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+              <SegmentedControl
+                value={tab}
+                onChange={setTab}
+                options={[
+                  { value: 'chat', label: 'Chat' },
+                  { value: 'dashboard', label: 'Desks' },
+                  { value: 'primitives', label: 'UI' },
+                ]}
+                style={{ minWidth: 196 }}
+              />
+              <SegmentedControl
+                value={isDark ? 'dark' : 'light'}
+                onChange={(m) => setThemeMode(m)}
+                options={[
+                  { value: 'light', label: 'Light' },
+                  { value: 'dark', label: 'Dark' },
+                ]}
+                style={{ minWidth: 132 }}
+              />
+            </View>
+          </View>
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingVertical: space.md }}>
+            {DEMO_MESSAGES.map((m) => (
+              <ChatMessageItem
+                key={m.id}
+                msg={m}
+                onSelectCitation={(c) => showToast(`Opened ${c.source_name} p.${c.page}`)}
+                onRegenerate={m.role === 'assistant' ? () => showToast('Regenerating') : undefined}
+              />
+            ))}
+          </ScrollView>
+          <ChatComposer
+            value={chatText}
+            onChangeText={setChatText}
+            mode={chatMode}
+            onChangeMode={setChatMode}
+            isStreaming={false}
+            recording={false}
+            onSend={() => showToast('Sent')}
+            onStop={() => {}}
+            onMicPress={() => {}}
+            onAttachPress={() => {}}
+          />
+        </View>
+      ) : tab === 'dashboard' ? (
         <View style={{ flex: 1, flexDirection: 'row' }}>
           {!isPhone ? (
             <AppSidebar

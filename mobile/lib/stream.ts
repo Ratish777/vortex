@@ -38,16 +38,24 @@ function parseSseFrames(
   return remainder;
 }
 
+export class StreamAbortedError extends Error {
+  constructor() {
+    super('Generation stopped.');
+    this.name = 'StreamAbortedError';
+  }
+}
+
 async function streamViaFetch(
   url: string,
   token: string | null,
   body: string,
   callbacks: StreamCallbacks,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (token) headers.Authorization = `Bearer ${token}`;
 
-  const response = await fetch(url, { method: 'POST', headers, body });
+  const response = await fetch(url, { method: 'POST', headers, body, signal });
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
     throw new StreamServerError(errText || `Chat request failed (${response.status})`);
@@ -104,12 +112,24 @@ function streamViaXhr(
   token: string | null,
   body: string,
   callbacks: StreamCallbacks,
+  signal?: AbortSignal,
 ): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open('POST', url);
     xhr.setRequestHeader('Content-Type', 'application/json');
     if (token) xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    const onAbort = () => {
+      xhr.abort();
+      reject(new StreamAbortedError());
+    };
+    if (signal) {
+      if (signal.aborted) {
+        reject(new StreamAbortedError());
+        return;
+      }
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
 
     let cursor = 0;
     let buffer = '';
@@ -175,6 +195,7 @@ export async function streamDeskChat(
   deskId: string,
   payload: { message: string; chapter_id?: string; topic_id?: string; mode?: ChatMode },
   callbacks: StreamCallbacks,
+  signal?: AbortSignal,
 ): Promise<void> {
   const token = await getIdToken();
   const url = `${API_URL}/desks/${deskId}/chat`;
@@ -183,15 +204,22 @@ export async function streamDeskChat(
   let streamed = false;
   try {
     if (Platform.OS === 'web') {
-      streamed = await streamViaFetch(url, token, body, callbacks);
+      streamed = await streamViaFetch(url, token, body, callbacks, signal);
     } else {
-      streamed = await streamViaXhr(url, token, body, callbacks);
+      streamed = await streamViaXhr(url, token, body, callbacks, signal);
     }
   } catch (err) {
+    if (err instanceof StreamAbortedError || (err as Error)?.name === 'AbortError' || signal?.aborted) {
+      throw new StreamAbortedError();
+    }
     if (err instanceof StreamServerError) {
       throw err;
     }
     streamed = false;
+  }
+
+  if (signal?.aborted) {
+    throw new StreamAbortedError();
   }
 
   if (!streamed) {

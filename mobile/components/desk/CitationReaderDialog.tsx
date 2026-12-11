@@ -1,13 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { Image, ScrollView, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, Image, ScrollView, StyleSheet, View } from 'react-native';
 import {
   fetchSourcePage,
   fetchSourcePageImageDataUrl,
   type Citation,
 } from '../../lib/api';
-import { getVortexPalette, glassDialogStyle } from '../../lib/theme';
+import { useTokens } from '../../theme/useTokens';
+import { AppButton } from '../ui/AppButton';
+import { AppChip } from '../ui/AppChip';
+import { AppDialog } from '../ui/AppDialog';
+import { AppText } from '../ui/AppText';
 
 function HighlightedPageText({
   fullText,
@@ -25,13 +28,12 @@ function HighlightedPageText({
   const cleanText = fullText || excerpt;
   if (!excerpt || !fullText) {
     return (
-      <Text variant="bodyMedium" style={[styles.pageBody, { color: textColor }]}>
+      <AppText variant="chatBody" style={{ color: textColor }}>
         {cleanText}
-      </Text>
+      </AppText>
     );
   }
 
-  // Try matching a meaningful snippet of the cited excerpt inside the full page text.
   const candidates = [
     excerpt.trim().slice(0, 90).trim(),
     excerpt.trim().slice(0, 48).trim(),
@@ -52,18 +54,18 @@ function HighlightedPageText({
 
   if (matchStart < 0) {
     return (
-      <View style={{ gap: 10 }}>
+      <View style={styles.fallbackWrap}>
         <View style={[styles.excerptBox, { backgroundColor: highlightBg }]}>
-          <Text variant="labelSmall" style={{ color: highlightColor, fontWeight: '700' }}>
+          <AppText variant="caption" weight="600" style={{ color: highlightColor }}>
             Cited Passage
-          </Text>
-          <Text variant="bodyMedium" style={{ color: highlightColor }}>
+          </AppText>
+          <AppText variant="small" style={{ color: highlightColor }}>
             {excerpt}
-          </Text>
+          </AppText>
         </View>
-        <Text variant="bodyMedium" style={[styles.pageBody, { color: textColor }]}>
+        <AppText variant="chatBody" style={{ color: textColor }}>
           {fullText}
-        </Text>
+        </AppText>
       </View>
     );
   }
@@ -73,13 +75,17 @@ function HighlightedPageText({
   const after = fullText.slice(matchStart + matchLen);
 
   return (
-    <Text variant="bodyMedium" style={[styles.pageBody, { color: textColor }]}>
+    <AppText variant="chatBody" style={{ color: textColor }}>
       {before}
-      <Text style={{ backgroundColor: highlightBg, color: highlightColor, fontWeight: '600' }}>
+      <AppText
+        variant="chatBody"
+        weight="600"
+        style={{ backgroundColor: highlightBg, color: highlightColor }}
+      >
         {highlighted}
-      </Text>
+      </AppText>
       {after}
-    </Text>
+    </AppText>
   );
 }
 
@@ -90,8 +96,7 @@ export function CitationReaderDialog({
   citation: Citation | null;
   onDismiss: () => void;
 }) {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+  const { tokens, radius } = useTokens();
   const [pageNum, setPageNum] = useState(1);
   const [showPreview, setShowPreview] = useState(false);
 
@@ -119,150 +124,161 @@ export function CitationReaderDialog({
   });
 
   const totalPages = pageData?.total_pages ?? Math.max(1, pageNum);
-  const highlightBg = palette.glassIndigo;
-  const highlightColor = palette.textPrimary;
+  const highlightBg = tokens.primaryContainer;
+  const highlightColor = tokens.text;
+  const sourceTitle = pageData?.source_name || citation?.source_name || 'Source';
 
   return (
-    <Portal>
-      <Dialog
-        visible={Boolean(citation)}
-        onDismiss={onDismiss}
-        style={glassDialogStyle(palette, 640)}
-      >
-        <Dialog.Title numberOfLines={1}>
-          {pageData?.source_name || citation?.source_name || 'Source'} · Page {pageNum}
-        </Dialog.Title>
+    <AppDialog
+      visible={Boolean(citation)}
+      onDismiss={onDismiss}
+      title={`${sourceTitle} · Page ${pageNum}`}
+      maxWidth={660}
+      actions={<AppButton variant="filled" label="Close" onPress={onDismiss} />}
+    >
+      <View style={styles.contentWrap}>
+        <View style={styles.pagerRow}>
+          <AppButton
+            variant="outline"
+            compact
+            icon="chevron-left"
+            label="Prev"
+            disabled={pageNum <= 1 || isLoading}
+            onPress={() => {
+              setShowPreview(false);
+              setPageNum((p) => Math.max(1, p - 1));
+            }}
+          />
+          <AppText variant="small" color="muted">
+            Page {pageNum} of {totalPages}
+          </AppText>
+          <AppButton
+            variant="outline"
+            compact
+            icon="chevron-right"
+            label="Next"
+            disabled={pageNum >= totalPages || isLoading}
+            onPress={() => {
+              setShowPreview(false);
+              setPageNum((p) => Math.min(totalPages, p + 1));
+            }}
+          />
+        </View>
 
-        <Dialog.Content style={styles.contentWrap}>
-          <View style={styles.pagerRow}>
-            <Button
-              compact
-              mode="outlined"
-              disabled={pageNum <= 1 || isLoading}
-              onPress={() => {
-                setShowPreview(false);
-                setPageNum((p) => Math.max(1, p - 1));
-              }}
-              style={{ borderRadius: 999 }}
-            >
-              Prev Page
-            </Button>
-            <Text variant="labelMedium" style={{ color: palette.textSecondary }}>
-              Page {pageNum} of {totalPages}
-            </Text>
-            <Button
-              compact
-              mode="outlined"
-              disabled={pageNum >= totalPages || isLoading}
-              onPress={() => {
-                setShowPreview(false);
-                setPageNum((p) => Math.min(totalPages, p + 1));
-              }}
-              style={{ borderRadius: 999 }}
-            >
-              Next Page
-            </Button>
-          </View>
-
+        <View style={styles.metaRow}>
           {pageData?.chapter || citation?.chapter ? (
-            <Text variant="labelMedium" style={{ color: palette.accentTeal }}>
-              {pageData?.chapter || citation?.chapter}
-            </Text>
+            <AppChip
+              label={String(pageData?.chapter || citation?.chapter)}
+              icon="book-open-variant"
+              tone="primary"
+            />
           ) : null}
 
           {pageData?.has_preview_image ? (
-            <Button
+            <AppButton
+              variant="tonal"
               compact
-              mode="contained-tonal"
               icon={showPreview ? 'text-box-outline' : 'image-outline'}
+              label={showPreview ? 'Hide Original Page' : 'View Original Page'}
               onPress={() => setShowPreview((prev) => !prev)}
-              style={{ alignSelf: 'flex-start', borderRadius: 999 }}
-            >
-              {showPreview ? 'Hide Original Page' : 'View Original Page'}
-            </Button>
+            />
+          ) : null}
+        </View>
+
+        <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollBody}>
+          {showPreview ? (
+            previewLoading ? (
+              <ActivityIndicator size="small" color={tokens.primary} />
+            ) : previewError || !previewUri ? (
+              <AppText variant="small" color="danger">
+                Could not load original page image.
+              </AppText>
+            ) : (
+              <Image
+                source={{ uri: previewUri }}
+                style={[
+                  styles.previewImg,
+                  { borderRadius: radius.md, borderColor: tokens.border, borderWidth: 1 },
+                ]}
+                resizeMode="contain"
+              />
+            )
           ) : null}
 
-          <ScrollView style={styles.scrollArea} contentContainerStyle={styles.scrollBody}>
-            {showPreview ? (
-              previewLoading ? (
-                <ActivityIndicator size="small" />
-              ) : previewError || !previewUri ? (
-                <Text variant="bodySmall" style={{ color: palette.danger }}>
-                  Could not load original page image.
-                </Text>
-              ) : (
-                <Image source={{ uri: previewUri }} style={styles.previewImg} resizeMode="contain" />
-              )
-            ) : null}
+          {isLoading ? (
+            <View style={styles.loadingWrap}>
+              <ActivityIndicator size="small" color={tokens.primary} />
+              <AppText variant="small" color="muted">
+                Loading page text...
+              </AppText>
+            </View>
+          ) : isError ? (
+            <View style={styles.fallbackWrap}>
+              <AppText variant="small" color="danger">
+                {(error as Error).message}
+              </AppText>
+              {citation?.excerpt ? (
+                <AppText variant="chatBody">{citation.excerpt}</AppText>
+              ) : null}
+            </View>
+          ) : (
+            <View style={styles.pageContent}>
+              <HighlightedPageText
+                fullText={pageData?.full_text || ''}
+                excerpt={pageNum === citation?.page ? citation?.excerpt || '' : ''}
+                highlightBg={highlightBg}
+                highlightColor={highlightColor}
+                textColor={tokens.text}
+              />
 
-            {isLoading ? (
-              <ActivityIndicator size="small" />
-            ) : isError ? (
-              <View style={{ gap: 8 }}>
-                <Text variant="bodySmall" style={{ color: palette.danger }}>
-                  {(error as Error).message}
-                </Text>
-                {citation?.excerpt ? (
-                  <Text variant="bodyMedium" style={{ color: palette.textPrimary }}>
-                    {citation.excerpt}
-                  </Text>
-                ) : null}
-              </View>
-            ) : (
-              <View style={{ gap: 12 }}>
-                <HighlightedPageText
-                  fullText={pageData?.full_text || ''}
-                  excerpt={pageNum === citation?.page ? citation?.excerpt || '' : ''}
-                  highlightBg={highlightBg}
-                  highlightColor={highlightColor}
-                  textColor={palette.textPrimary}
-                />
+              {pageData?.formulas && pageData.formulas.length > 0 ? (
+                <View
+                  style={[
+                    styles.extraBlock,
+                    {
+                      backgroundColor: tokens.surface2,
+                      borderColor: tokens.border,
+                      borderRadius: radius.md,
+                    },
+                  ]}
+                >
+                  <AppText variant="caption" weight="600" style={{ color: tokens.accent }}>
+                    Formulas on Page {pageNum}
+                  </AppText>
+                  {pageData.formulas.map((f, idx) => (
+                    <AppText key={idx} variant="small">
+                      {f}
+                    </AppText>
+                  ))}
+                </View>
+              ) : null}
 
-                {pageData?.formulas && pageData.formulas.length > 0 ? (
-                  <View
-                    style={[
-                      styles.extraBlock,
-                      { backgroundColor: palette.pillBg, borderColor: palette.glassBorder },
-                    ]}
-                  >
-                    <Text variant="labelMedium" style={{ color: palette.accentTeal, fontWeight: '700' }}>
-                      Formulas on Page {pageNum}
-                    </Text>
-                    {pageData.formulas.map((f, idx) => (
-                      <Text key={idx} variant="bodySmall" style={{ color: palette.textPrimary }}>
-                        {f}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
-
-                {pageData?.tables && pageData.tables.length > 0 ? (
-                  <View
-                    style={[
-                      styles.extraBlock,
-                      { backgroundColor: palette.pillBg, borderColor: palette.glassBorder },
-                    ]}
-                  >
-                    <Text variant="labelMedium" style={{ color: palette.accentTeal, fontWeight: '700' }}>
-                      Tables on Page {pageNum}
-                    </Text>
-                    {pageData.tables.map((t, idx) => (
-                      <Text key={idx} variant="bodySmall" style={{ color: palette.textPrimary }}>
-                        {t}
-                      </Text>
-                    ))}
-                  </View>
-                ) : null}
-              </View>
-            )}
-          </ScrollView>
-        </Dialog.Content>
-
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>Close</Button>
-        </Dialog.Actions>
-      </Dialog>
-    </Portal>
+              {pageData?.tables && pageData.tables.length > 0 ? (
+                <View
+                  style={[
+                    styles.extraBlock,
+                    {
+                      backgroundColor: tokens.surface2,
+                      borderColor: tokens.border,
+                      borderRadius: radius.md,
+                    },
+                  ]}
+                >
+                  <AppText variant="caption" weight="600" style={{ color: tokens.accent }}>
+                    Tables on Page {pageNum}
+                  </AppText>
+                  {pageData.tables.map((t, idx) => (
+                    <AppText key={idx} variant="small">
+                      {t}
+                    </AppText>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          )}
+        </ScrollView>
+      </View>
+    </AppDialog>
   );
 }
 
@@ -274,6 +290,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  metaRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
   scrollArea: {
     maxHeight: 420,
   },
@@ -281,23 +303,30 @@ const styles = StyleSheet.create({
     gap: 12,
     paddingVertical: 4,
   },
-  pageBody: {
-    lineHeight: 22,
+  loadingWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+  },
+  fallbackWrap: {
+    gap: 10,
+  },
+  pageContent: {
+    gap: 12,
   },
   excerptBox: {
     borderRadius: 12,
-    padding: 10,
+    padding: 12,
     gap: 4,
   },
   extraBlock: {
-    borderRadius: 12,
     borderWidth: 1,
-    padding: 10,
+    padding: 12,
     gap: 6,
   },
   previewImg: {
     width: '100%',
     height: 300,
-    borderRadius: 10,
   },
 });

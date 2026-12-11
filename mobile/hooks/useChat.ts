@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   archiveMessage,
   fetchArchivedMessages,
@@ -10,7 +10,7 @@ import {
 } from '../lib/api';
 import { cache } from '../lib/cache';
 import { enqueueOutbox } from '../lib/outbox';
-import { streamDeskChat } from '../lib/stream';
+import { StreamAbortedError, streamDeskChat } from '../lib/stream';
 import { useAppStore } from '../stores/useAppStore';
 
 function isNetworkFailure(err: unknown): boolean {
@@ -75,6 +75,11 @@ export function useSendChat(deskId: string) {
   const [streamingText, setStreamingText] = useState('');
   const [streamingCitations, setStreamingCitations] = useState<Citation[]>([]);
   const [streamError, setStreamError] = useState('');
+  const abortRef = useRef<AbortController | null>(null);
+
+  function stop() {
+    abortRef.current?.abort();
+  }
 
   async function send(
     message: string,
@@ -84,6 +89,9 @@ export function useSendChat(deskId: string) {
   ): Promise<boolean> {
     const clean = message.trim();
     if (!clean || isStreaming) return false;
+
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setStreamError('');
     setPendingUserText(clean);
@@ -100,10 +108,15 @@ export function useSendChat(deskId: string) {
           onCitations: (cits) => setStreamingCitations(cits),
           onDone: () => {},
         },
+        controller.signal,
       );
       await qc.invalidateQueries({ queryKey: ['messages', userId, deskId] });
       return true;
     } catch (err) {
+      if (err instanceof StreamAbortedError || (err as Error)?.name === 'AbortError') {
+        await qc.invalidateQueries({ queryKey: ['messages', userId, deskId] });
+        return true;
+      }
       if (userId !== 'anon' && isNetworkFailure(err)) {
         await enqueueOutbox(userId, {
           id: `chat-${Date.now()}`,
@@ -118,6 +131,7 @@ export function useSendChat(deskId: string) {
       await qc.invalidateQueries({ queryKey: ['messages', userId, deskId] });
       return false;
     } finally {
+      abortRef.current = null;
       setIsStreaming(false);
       setPendingUserText('');
       setStreamingText('');
@@ -127,6 +141,7 @@ export function useSendChat(deskId: string) {
 
   return {
     send,
+    stop,
     isStreaming,
     pendingUserText,
     streamingText,
