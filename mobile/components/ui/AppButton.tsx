@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, type ViewStyle } from 'react-native';
 import { useTokens } from '../../theme/useTokens';
 import { AppText } from './AppText';
 
@@ -96,11 +96,9 @@ export function AppButton({
         <MaterialCommunityIcons name={icon} size={iconSize} color={fg} />
       ) : null}
       {!isIconOnly && label ? (
-        <View pointerEvents="none">
-          <AppText variant="small" weight="600" color={fg} numberOfLines={1}>
-            {label}
-          </AppText>
-        </View>
+        <AppText variant="small" weight="600" color={fg} style={styles.label}>
+          {label}
+        </AppText>
       ) : null}
     </Pressable>
   );
@@ -125,5 +123,9 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     paddingHorizontal: 0,
+  },
+  label: {
+    flexShrink: 1,
+    textAlign: 'center',
   },
 });

@@ -5,10 +5,11 @@ import {
   Inter_700Bold,
   useFonts,
 } from '@expo-google-fonts/inter';
+import { StatusBar } from 'expo-status-bar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { useEffect, useRef } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { Platform, View, useColorScheme } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
 import { ToastProvider } from '../components/ui/Toast';
 import { verifyAuth } from '../lib/api';
@@ -131,7 +132,7 @@ export default function RootLayout() {
   const systemScheme = useColorScheme();
   const themeMode = useAppStore((s) => s.themeMode);
   const accentPreset = useAppStore((s) => s.accentPreset);
-  const [fontsLoaded] = useFonts({
+  const [fontsLoaded, fontError] = useFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
@@ -139,14 +140,20 @@ export default function RootLayout() {
   });
   const resolved = themeMode === 'system' ? systemScheme : themeMode;
   const isDark = resolved === 'dark';
+  const fontsReady = fontsLoaded || Boolean(fontError);
   const theme = buildPaperTheme(isDark, accentPreset, fontsLoaded);
 
   return (
     <QueryClientProvider client={queryClient}>
       <PaperProvider theme={theme}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
         <ToastProvider>
           <WebScrollbarStyle isDark={isDark} accentPreset={accentPreset} />
-          <AuthGate />
+          {fontsReady ? (
+            <AuthGate />
+          ) : (
+            <View style={{ flex: 1, backgroundColor: theme.colors.background }} />
+          )}
         </ToastProvider>
       </PaperProvider>
     </QueryClientProvider>

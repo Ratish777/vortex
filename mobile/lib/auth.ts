@@ -126,7 +126,19 @@ async function getNativeGoogleIdToken(): Promise<string> {
   }
   GoogleSignin.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
   await GoogleSignin.hasPlayServices({ showPlayServicesUpdateDialog: true });
-  const response = await GoogleSignin.signIn();
+  let response;
+  try {
+    response = await GoogleSignin.signIn();
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    const msg = (err as Error)?.message ?? '';
+    if (code === '10' || msg.includes('DEVELOPER_ERROR')) {
+      throw new Error(
+        'Google Sign-In setup incomplete (DEVELOPER_ERROR): add this APK SHA-1 fingerprint to Firebase Console for com.vortex.app.',
+      );
+    }
+    throw err;
+  }
   if (isCancelledResponse(response)) {
     throw new Error('Google sign-in was cancelled.');
   }

@@ -28,7 +28,12 @@ export function useTokens() {
   const scaleType = (variant: keyof typeof TYPE_SCALE) => {
     const base = TYPE_SCALE[variant];
     const weight = base.fontWeight;
-    const fontFamily = weight === '600' ? FONT_FAMILY.semibold : FONT_FAMILY.regular;
+    const fontFamily =
+      weight === '600'
+        ? FONT_FAMILY.semibold
+        : weight === '500'
+          ? FONT_FAMILY.medium
+          : FONT_FAMILY.regular;
     return {
       fontSize: Math.round(base.fontSize * fontScale),
       lineHeight: Math.round(base.lineHeight * fontScale),
