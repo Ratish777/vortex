@@ -17,6 +17,7 @@
     },
     "android": {
       "package": "com.vortex.app",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#4A3AE0",
         "foregroundImage": "./assets/icon.png",
@@ -33,7 +34,8 @@
       "expo-router",
       "expo-secure-store",
       "expo-sqlite",
-      "expo-audio"
+      "expo-audio",
+      "@react-native-google-signin/google-signin"
     ]
   }
 }

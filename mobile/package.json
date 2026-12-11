@@ -6,6 +6,7 @@
     "@expo-google-fonts/inter": "^0.4.3",
     "@expo/metro-runtime": "~58.0.18",
     "@expo/vector-icons": "^15.0.2",
+    "@react-native-google-signin/google-signin": "^17.0.0",
     "@tanstack/react-query": "^5.108.6",
     "expo": "~58.1.1",
     "expo-audio": "~58.0.12",

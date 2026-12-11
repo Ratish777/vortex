@@ -516,17 +516,13 @@ export function SecuritySection({ onDismissModal }: { onDismissModal?: () => voi
           </AppText>
           <View style={styles.rowBetween}>
             <AppText variant="small">Google Sign-In</AppText>
-            {Platform.OS === 'web' ? (
-              <AppButton
-                variant="outline"
-                compact
-                label={hasGoogle ? 'Unlink Google' : 'Link Google'}
-                disabled={hasGoogle && providers.length <= 1}
-                onPress={handleLinkGoogle}
-              />
-            ) : (
-              <AppChip label="Coming soon (OAuth setup)" tone="neutral" />
-            )}
+            <AppButton
+              variant="outline"
+              compact
+              label={hasGoogle ? 'Unlink Google' : 'Link Google'}
+              disabled={hasGoogle && providers.length <= 1}
+              onPress={handleLinkGoogle}
+            />
           </View>
         </View>
       </AppCard>
