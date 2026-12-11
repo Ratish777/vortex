@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { FlatList, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { VortexLogo } from '../../components/common/VortexLogo';
 import { AppSidebar } from '../../components/dashboard/AppSidebar';
 import { DeskCard } from '../../components/dashboard/DeskCard';
@@ -280,7 +280,8 @@ export default function UiGalleryScreen() {
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const { showToast } = useToast();
 
-  const [tab, setTab] = useState<'desk' | 'chat' | 'dashboard' | 'primitives'>('desk');
+  const [tab, setTab] = useState<'desk' | 'chat' | 'dashboard' | 'primitives'>('chat');
+  const [longChat, setLongChat] = useState(false);
   const [embedMode, setEmbedMode] = useState<'online' | 'offline'>('online');
   const [previewSources, setPreviewSources] = useState<Source[]>(DEMO_SOURCES);
   const [openStudioItem, setOpenStudioItem] = useState<StudioItem | null>(null);
@@ -295,7 +296,27 @@ export default function UiGalleryScreen() {
   const [sel, setSel] = useState('college');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [settingsOpen, setSettingsOpen] = useState(true);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const reduceMotion = useAppStore((s) => s.reduceMotion);
+  const setReduceMotion = useAppStore((s) => s.setReduceMotion);
+
+  const previewMessages = useMemo(() => {
+    if (!longChat) return DEMO_MESSAGES;
+    const out: ChatMessage[] = [];
+    for (let i = 0; i < 50; i += 1) {
+      out.push({
+        ...DEMO_MESSAGES[0],
+        id: `long-u-${i}`,
+        content: `[Turn ${i + 1}] Explain singular value decomposition and PCA step ${i + 1}.`,
+      });
+      out.push({
+        ...DEMO_MESSAGES[1],
+        id: `long-a-${i}`,
+        content: `## Concept #${i + 1}\n- **SVD** factorizes any matrix with orthogonal bases [1].\n$$A = U \\Sigma V^T$$`,
+      });
+    }
+    return out;
+  }, [longChat]);
 
   const isPhone = width < 600;
   const effectiveCollapsed = width < 1024 ? true : sidebarCollapsed;
@@ -492,6 +513,18 @@ export default function UiGalleryScreen() {
                 style={{ minWidth: 132 }}
               />
               <AppButton
+                variant={longChat ? 'filled' : 'outline'}
+                compact
+                label={longChat ? '100 Msgs (On)' : '100 Msgs'}
+                onPress={() => setLongChat((v) => !v)}
+              />
+              <AppButton
+                variant={reduceMotion ? 'tonal' : 'outline'}
+                compact
+                label={reduceMotion ? 'Motion: Off' : 'Motion: On'}
+                onPress={() => setReduceMotion(!reduceMotion)}
+              />
+              <AppButton
                 variant="outline"
                 compact
                 icon="cog-outline"
@@ -500,16 +533,22 @@ export default function UiGalleryScreen() {
               />
             </View>
           </View>
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingVertical: space.md }}>
-            {DEMO_MESSAGES.map((m) => (
+          <FlatList
+            data={previewMessages}
+            keyExtractor={(item) => item.id}
+            style={{ flex: 1 }}
+            contentContainerStyle={{ gap: space.lg, paddingVertical: space.md }}
+            initialNumToRender={16}
+            maxToRenderPerBatch={12}
+            windowSize={9}
+            renderItem={({ item: m }) => (
               <ChatMessageItem
-                key={m.id}
                 msg={m}
                 onSelectCitation={(c) => showToast(`Opened ${c.source_name} p.${c.page}`)}
                 onRegenerate={m.role === 'assistant' ? () => showToast('Regenerating') : undefined}
               />
-            ))}
-          </ScrollView>
+            )}
+          />
           <ChatComposer
             value={chatText}
             onChangeText={setChatText}

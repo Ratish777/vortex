@@ -37,23 +37,23 @@ export function AppChip({
   if (selected || tone === 'primary') {
     bg = tokens.primaryContainer;
     borderColor = tokens.primary;
-    fg = tokens.primary;
+    fg = tokens.onPrimaryContainer;
   } else if (tone === 'accent') {
     bg = tokens.surface2;
     borderColor = tokens.accent;
-    fg = tokens.accent;
+    fg = tokens.accentText;
   } else if (tone === 'danger') {
     bg = tokens.dangerContainer;
     borderColor = tokens.danger;
-    fg = tokens.danger;
+    fg = tokens.dangerText;
   } else if (tone === 'success') {
     bg = tokens.successContainer;
     borderColor = tokens.success;
-    fg = tokens.success;
+    fg = tokens.successText;
   } else if (tone === 'warning') {
     bg = tokens.warningContainer;
     borderColor = tokens.warning;
-    fg = tokens.warning;
+    fg = tokens.warningText;
   }
 
   const content = (

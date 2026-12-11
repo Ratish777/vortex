@@ -90,7 +90,7 @@ export function SettingsPopup({
 }: SettingsPopupProps) {
   const router = useRouter();
   const { width } = useWindowDimensions();
-  const { tokens, radius } = useTokens();
+  const { tokens, radius, reduceMotion } = useTokens();
   const user = useAppStore((s) => s.user);
   const [activeId, setActiveId] = useState<SettingsSectionId>(initialSection);
   const [phoneShowDetail, setPhoneShowDetail] = useState(false);
@@ -132,7 +132,11 @@ export function SettingsPopup({
 
   if (isPhoneLayout) {
     return (
-      <Modal visible animationType="slide" onRequestClose={onDismiss}>
+      <Modal
+        visible
+        animationType={reduceMotion ? 'none' : 'slide'}
+        onRequestClose={onDismiss}
+      >
         <Portal.Host>
           <SafeAreaView
             style={[styles.phoneFull, { backgroundColor: tokens.background }]}
@@ -227,7 +231,12 @@ export function SettingsPopup({
   }
 
   return (
-    <Modal visible transparent animationType="fade" onRequestClose={onDismiss}>
+    <Modal
+      visible
+      transparent
+      animationType={reduceMotion ? 'none' : 'fade'}
+      onRequestClose={onDismiss}
+    >
       <Portal.Host>
         <SafeAreaView style={styles.overlayWrap} edges={['top', 'bottom']}>
         <Pressable

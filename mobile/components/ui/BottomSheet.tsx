@@ -38,7 +38,12 @@ export function BottomSheet({ visible, onDismiss, title, children }: BottomSheet
   }, [motionMs, reduceMotion, translateY, visible]);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onDismiss}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={reduceMotion ? 'none' : 'fade'}
+      onRequestClose={onDismiss}
+    >
       <View style={[styles.backdrop, { backgroundColor: tokens.overlay }]}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onDismiss} />
         <Animated.View

@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import type { ChatMessage, Citation } from '../../lib/api';
 import { useTokens } from '../../theme/useTokens';
@@ -282,7 +282,7 @@ function SafeMarkdownContent({
   );
 }
 
-export function ChatMessageItem({
+export const ChatMessageItem = memo(function ChatMessageItem({
   msg,
   isStreaming = false,
   onSelectCitation,
@@ -462,7 +462,7 @@ export function ChatMessageItem({
       </View>
     </View>
   );
-}
+});
 
 const styles = StyleSheet.create({
   userRow: {

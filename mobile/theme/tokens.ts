@@ -16,13 +16,18 @@ export interface ColorTokens {
   primary: string;
   primaryContainer: string;
   onPrimary: string;
+  onPrimaryContainer: string;
   accent: string;
+  accentText: string;
   danger: string;
   dangerContainer: string;
+  dangerText: string;
   success: string;
   successContainer: string;
+  successText: string;
   warning: string;
   warningContainer: string;
+  warningText: string;
   shadow: string;
   overlay: string;
 }
@@ -96,13 +101,18 @@ export const LIGHT_TOKENS: ColorTokens = {
   primary: '#4A3AE0',
   primaryContainer: '#E9E6FF',
   onPrimary: '#FFFFFF',
+  onPrimaryContainer: '#3729B8',
   accent: '#0FB5A3',
+  accentText: '#0F766E',
   danger: '#DC2626',
   dangerContainer: '#FEE2E2',
+  dangerText: '#B91C1C',
   success: '#16A34A',
   successContainer: '#DCFCE7',
+  successText: '#166534',
   warning: '#D97706',
   warningContainer: '#FEF3C7',
+  warningText: '#92400E',
   shadow: '#1B1B2F',
   overlay: 'rgba(15, 17, 23, 0.48)',
 };
@@ -118,13 +128,18 @@ export const DARK_TOKENS: ColorTokens = {
   primary: '#8B7CFF',
   primaryContainer: '#2A2563',
   onPrimary: '#0F1117',
+  onPrimaryContainer: '#D6CEFF',
   accent: '#2DD4BF',
+  accentText: '#2DD4BF',
   danger: '#F87171',
   dangerContainer: 'rgba(248, 113, 113, 0.16)',
+  dangerText: '#FCA5A5',
   success: '#4ADE80',
   successContainer: 'rgba(74, 222, 128, 0.16)',
+  successText: '#86EFAC',
   warning: '#FBBF24',
   warningContainer: 'rgba(251, 191, 36, 0.16)',
+  warningText: '#FDE68A',
   shadow: '#000000',
   overlay: 'rgba(0, 0, 0, 0.65)',
 };
@@ -189,6 +204,7 @@ export function getColorTokens(
     ...base,
     primary: isDark ? preset.darkPrimary : preset.lightPrimary,
     primaryContainer: isDark ? preset.darkContainer : preset.lightContainer,
+    onPrimaryContainer: isDark ? base.text : preset.lightPrimary,
   };
 }
 

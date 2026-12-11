@@ -1,8 +1,10 @@
 import { AudioModule, RecordingPresets, useAudioRecorder } from 'expo-audio';
-import { type ComponentRef, useEffect, useRef, useState } from 'react';
+import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  FlatList,
   type NativeScrollEvent,
   type NativeSyntheticEvent,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -33,7 +35,7 @@ import { ChatMessageItem } from './ChatMessageItem';
 import { CitationReaderDialog } from './CitationReaderDialog';
 
 export function ChatPanel({ deskId }: { deskId: string }) {
-  const { tokens, space, chatWidth } = useTokens();
+  const { tokens, space, chatWidth, reduceMotion } = useTokens();
   const { showToast } = useToast();
   const defaultChatMode = useAppStore((s) => s.defaultChatMode);
   const { data: messages, isLoading, isError, error, refetch } = useMessages(deskId);
@@ -52,7 +54,7 @@ export function ChatPanel({ deskId }: { deskId: string }) {
     clearStreamError,
   } = useSendChat(deskId);
 
-  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const listRef = useRef<ComponentRef<typeof FlatList<ChatMessage>>>(null);
   const nearBottomRef = useRef(true);
   const [showScrollLatest, setShowScrollLatest] = useState(false);
 
@@ -151,13 +153,44 @@ export function ChatPanel({ deskId }: { deskId: string }) {
     setShowScrollLatest(!isNear && (messages?.length ?? 0) > 2);
   }
 
-  function scrollToLatest() {
+  const listData = useMemo(() => {
+    const out: ChatMessage[] = [...(messages ?? [])];
+    if (pendingUserText) {
+      out.push({
+        id: 'pending-user',
+        desk_id: deskId,
+        user_id: '',
+        role: 'user',
+        content: pendingUserText,
+        citations: [],
+        provider_used: '',
+        archived: false,
+        created_at: '',
+      });
+    }
+    if (isStreaming) {
+      out.push({
+        id: 'streaming-assistant',
+        desk_id: deskId,
+        user_id: '',
+        role: 'assistant',
+        content: streamingText,
+        citations: streamingCitations,
+        provider_used: '',
+        archived: false,
+        created_at: '',
+      });
+    }
+    return out;
+  }, [deskId, isStreaming, messages, pendingUserText, streamingCitations, streamingText]);
+
+  const scrollToLatest = useCallback(() => {
     nearBottomRef.current = true;
     setShowScrollLatest(false);
-    scrollRef.current?.scrollToEnd({ animated: true });
-  }
+    listRef.current?.scrollToEnd({ animated: !reduceMotion });
+  }, [reduceMotion]);
 
-  const hasConversation = Boolean((messages && messages.length > 0) || pendingUserText);
+  const hasConversation = listData.length > 0;
 
   return (
     <View style={[styles.panel, { padding: space.md }]}>
@@ -186,90 +219,74 @@ export function ChatPanel({ deskId }: { deskId: string }) {
           <View style={[styles.centeredCol, { maxWidth: maxColWidth, paddingTop: space.lg }]}>
             <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
           </View>
-        ) : (
+        ) : !hasConversation ? (
           <ScrollView
-            ref={scrollRef}
+            style={styles.scroll}
+            contentContainerStyle={{ paddingVertical: space.lg, gap: space.lg }}
+          >
+            <View style={[styles.centeredCol, { maxWidth: maxColWidth, gap: space.lg }]}>
+              <View style={{ gap: space.lg, paddingVertical: space.lg }}>
+                <View style={{ gap: space.xs }}>
+                  <AppText variant="display">Ask your sources</AppText>
+                  <AppText variant="body" muted>
+                    Every reply is strictly grounded in your uploaded textbooks, notes, and links with inline page citations.
+                  </AppText>
+                </View>
+
+                <AppCard variant="surface2">
+                  <View style={{ gap: space.sm }}>
+                    <AppText variant="small" weight="600">
+                      Try asking
+                    </AppText>
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+                      {activeModeCfg.suggestions.map((s) => (
+                        <AppChip key={s} label={s} onPress={() => handleSend(s)} />
+                      ))}
+                    </View>
+                  </View>
+                </AppCard>
+              </View>
+            </View>
+          </ScrollView>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={listData}
+            keyExtractor={(item) => item.id}
             style={styles.scroll}
             contentContainerStyle={{ paddingVertical: space.lg, gap: space.lg }}
             onScroll={handleScroll}
             scrollEventThrottle={100}
+            initialNumToRender={16}
+            maxToRenderPerBatch={12}
+            windowSize={9}
+            removeClippedSubviews={Platform.OS !== 'web'}
+            keyboardShouldPersistTaps="handled"
             onContentSizeChange={() => {
               if (nearBottomRef.current) {
-                scrollRef.current?.scrollToEnd({ animated: true });
+                listRef.current?.scrollToEnd({ animated: !reduceMotion });
               }
             }}
-          >
-            <View style={[styles.centeredCol, { maxWidth: maxColWidth, gap: space.lg }]}>
-              {!hasConversation ? (
-                <View style={{ gap: space.lg, paddingVertical: space.lg }}>
-                  <View style={{ gap: space.xs }}>
-                    <AppText variant="display">Ask your sources</AppText>
-                    <AppText variant="body" muted>
-                      Every reply is strictly grounded in your uploaded textbooks, notes, and links with inline page citations.
-                    </AppText>
-                  </View>
-
-                  <AppCard variant="surface2">
-                    <View style={{ gap: space.sm }}>
-                      <AppText variant="small" weight="600">
-                        Try asking
-                      </AppText>
-                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                        {activeModeCfg.suggestions.map((s) => (
-                          <AppChip key={s} label={s} onPress={() => handleSend(s)} />
-                        ))}
-                      </View>
-                    </View>
-                  </AppCard>
-                </View>
-              ) : (
-                messages?.map((m, idx) => (
-                  <ChatMessageItem
-                    key={m.id}
-                    msg={m}
-                    onSelectCitation={setSelectedCitation}
-                    onRegenerate={m.role === 'assistant' ? () => handleRegenerate(idx) : undefined}
-                    onArchive={(id) => archiveMut.mutate(id)}
-                  />
-                ))
-              )}
-
-              {pendingUserText ? (
+            renderItem={({ item, index }) => (
+              <View style={[styles.centeredCol, { maxWidth: maxColWidth }]}>
                 <ChatMessageItem
-                  msg={{
-                    id: 'pending-user',
-                    desk_id: deskId,
-                    user_id: '',
-                    role: 'user',
-                    content: pendingUserText,
-                    citations: [],
-                    provider_used: '',
-                    archived: false,
-                    created_at: '',
-                  }}
+                  msg={item}
+                  isStreaming={item.id === 'streaming-assistant'}
                   onSelectCitation={setSelectedCitation}
+                  onRegenerate={
+                    item.role === 'assistant' && item.id !== 'streaming-assistant'
+                      ? () => handleRegenerate(index)
+                      : undefined
+                  }
+                  onArchive={
+                    item.id !== 'pending-user' && item.id !== 'streaming-assistant'
+                      ? (id) => archiveMut.mutate(id)
+                      : undefined
+                  }
                 />
-              ) : null}
-
-              {isStreaming ? (
-                <ChatMessageItem
-                  msg={{
-                    id: 'streaming-assistant',
-                    desk_id: deskId,
-                    user_id: '',
-                    role: 'assistant',
-                    content: streamingText,
-                    citations: streamingCitations,
-                    provider_used: '',
-                    archived: false,
-                    created_at: '',
-                  }}
-                  isStreaming
-                  onSelectCitation={setSelectedCitation}
-                />
-              ) : null}
-            </View>
-          </ScrollView>
+              </View>
+            )}
+          />
         )}
 
         {showScrollLatest ? (
