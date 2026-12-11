@@ -1,50 +1,79 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { Platform, Pressable, StyleSheet, TextInput, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { useTheme } from 'react-native-paper';
-import { getVortexPalette } from '../../lib/theme';
+import type { ComponentRef, RefObject } from 'react';
+import {
+  Platform,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from 'react-native';
+import { useTokens } from '../../theme/useTokens';
 
 interface SearchBarProps {
   value: string;
   onChangeText: (text: string) => void;
+  placeholder?: string;
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
   style?: StyleProp<ViewStyle>;
 }
 
 const WEB_INPUT_RESET =
-  Platform.OS === 'web'
-    ? ({ outlineStyle: 'none' } as unknown as TextStyle)
-    : undefined;
+  Platform.OS === 'web' ? ({ outlineStyle: 'none' } as unknown as TextStyle) : undefined;
 
-export function SearchBar({ value, onChangeText, style }: SearchBarProps) {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+export function SearchBar({
+  value,
+  onChangeText,
+  placeholder = 'Search Desks...',
+  inputRef,
+  style,
+}: SearchBarProps) {
+  const { tokens, radius, space, fonts, scaleType } = useTokens();
+  const bodyType = scaleType('body');
 
   return (
     <View
       style={[
         styles.bar,
         {
-          backgroundColor: palette.glass,
-          borderColor: palette.glassBorder,
+          backgroundColor: tokens.surface2,
+          borderColor: tokens.border,
+          borderRadius: radius.pill,
+          paddingHorizontal: space.lg,
+          gap: space.sm,
         },
         style,
       ]}
     >
-      <MaterialCommunityIcons name="magnify" size={18} color={palette.textSecondary} />
+      <MaterialCommunityIcons name="magnify" size={20} color={tokens.textMuted} />
       <TextInput
-        placeholder="Search Desks"
-        placeholderTextColor={palette.textSecondary}
+        ref={inputRef}
+        placeholder={placeholder}
+        placeholderTextColor={tokens.textMuted}
         value={value}
         onChangeText={onChangeText}
-        style={[styles.input, { color: palette.textPrimary }, WEB_INPUT_RESET]}
+        accessibilityLabel={placeholder}
+        style={[
+          styles.input,
+          {
+            color: tokens.text,
+            fontSize: bodyType.fontSize,
+            fontFamily: fonts.regular,
+          },
+          WEB_INPUT_RESET,
+        ]}
         returnKeyType="search"
       />
       {value.length > 0 ? (
         <Pressable
           onPress={() => onChangeText('')}
+          accessibilityRole="button"
           accessibilityLabel="Clear search"
           hitSlop={8}
         >
-          <MaterialCommunityIcons name="close-circle" size={16} color={palette.textSecondary} />
+          <MaterialCommunityIcons name="close-circle-outline" size={18} color={tokens.textMuted} />
         </Pressable>
       ) : null}
     </View>
@@ -53,19 +82,14 @@ export function SearchBar({ value, onChangeText, style }: SearchBarProps) {
 
 const styles = StyleSheet.create({
   bar: {
-    height: 40,
+    minHeight: 46,
     minWidth: 180,
-    borderRadius: 999,
     borderWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    gap: 8,
   },
   input: {
     flex: 1,
-    fontSize: 14,
-    paddingVertical: 0,
-    height: '100%',
+    paddingVertical: 8,
   },
 });

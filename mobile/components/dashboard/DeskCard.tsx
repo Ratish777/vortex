@@ -1,14 +1,14 @@
-import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { IconButton, Menu, Text, useTheme } from 'react-native-paper';
 import type { Desk } from '../../lib/api';
-import { getVortexPalette } from '../../lib/theme';
-import { GlassCard } from '../common/GlassCard';
+import { useTokens } from '../../theme/useTokens';
+import { AppButton, AppCard, AppChip, AppMenu, AppText, ProgressRing } from '../ui';
 
 interface DeskCardProps {
   desk: Desk;
+  processing?: boolean;
   onPress: () => void;
-  onEdit: () => void;
+  onRename: () => void;
+  onArchive: () => void;
   onDelete: () => void;
 }
 
@@ -23,82 +23,75 @@ export function formatShortDate(iso?: string): string {
   });
 }
 
-export function DeskCard({ desk, onPress, onEdit, onDelete }: DeskCardProps) {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
-  const [menuOpen, setMenuOpen] = useState(false);
+export function DeskCard({
+  desk,
+  processing = false,
+  onPress,
+  onRename,
+  onArchive,
+  onDelete,
+}: DeskCardProps) {
+  const { tokens, radius, space, isCompact } = useTokens();
   const sourceLabel = `${desk.source_count} ${desk.source_count === 1 ? 'source' : 'sources'}`;
 
   return (
     <View style={styles.cell}>
-      <GlassCard
-        borderRadius={16}
-        padding={16}
+      <AppCard
         fullHeight
+        padding={isCompact ? space.md : space.lg}
         contentStyle={styles.cardBody}
         onPress={onPress}
+        accessibilityLabel={`Open Desk ${desk.title}`}
       >
         <View style={styles.topRow}>
-          <Text style={styles.emoji}>{desk.emoji || '📘'}</Text>
-          <Menu
-            visible={menuOpen}
-            onDismiss={() => setMenuOpen(false)}
-            anchor={
-              <IconButton
-                icon="dots-vertical"
-                size={18}
-                iconColor={palette.textSecondary}
-                onPress={() => setMenuOpen(true)}
-                style={styles.menuBtn}
-                accessibilityLabel={`Options for ${desk.title}`}
-              />
-            }
+          <View
+            style={[
+              styles.emojiTile,
+              {
+                backgroundColor: tokens.surface2,
+                borderColor: tokens.border,
+                borderRadius: radius.md,
+              },
+            ]}
           >
-            <Menu.Item
-              leadingIcon="pencil-outline"
-              onPress={() => {
-                setMenuOpen(false);
-                onEdit();
-              }}
-              title="Edit emoji & category"
-            />
-            <Menu.Item
-              leadingIcon="delete-outline"
-              onPress={() => {
-                setMenuOpen(false);
-                onDelete();
-              }}
-              title="Delete Desk"
-            />
-          </Menu>
-        </View>
+            <AppText variant="title">{desk.emoji || '📘'}</AppText>
+          </View>
 
-        <View style={styles.middle}>
-          <Text
-            variant="titleMedium"
-            numberOfLines={2}
-            style={[styles.title, { color: palette.textPrimary }]}
-          >
-            {desk.title}
-          </Text>
-          {desk.category ? (
-            <View
-              style={[
-                styles.catPill,
-                { backgroundColor: palette.pillBg, borderColor: palette.glassBorder },
+          <View style={styles.topRight}>
+            {processing ? <ProgressRing progress={0.45} size={22} /> : null}
+            <AppMenu
+              renderAnchor={(open) => (
+                <AppButton
+                  variant="icon"
+                  icon="dots-vertical"
+                  accessibilityLabel={`Options for ${desk.title}`}
+                  onPress={open}
+                />
+              )}
+              items={[
+                { label: 'Rename & edit', icon: 'pencil-outline', onPress: onRename },
+                {
+                  label: desk.archived ? 'Restore from archive' : 'Archive Desk',
+                  icon: desk.archived ? 'archive-arrow-up-outline' : 'archive-arrow-down-outline',
+                  onPress: onArchive,
+                },
+                { label: 'Delete Desk', icon: 'delete-outline', danger: true, onPress: onDelete },
               ]}
-            >
-              <Text variant="labelSmall" style={{ color: palette.accentTeal }} numberOfLines={1}>
-                {desk.category}
-              </Text>
-            </View>
-          ) : null}
+            />
+          </View>
         </View>
 
-        <Text variant="bodySmall" style={{ color: palette.textSecondary }} numberOfLines={1}>
+        <View style={[styles.middle, { gap: space.xs }]}>
+          <AppText variant="body" weight="600" numberOfLines={2}>
+            {desk.title}
+          </AppText>
+          {desk.category ? <AppChip label={desk.category} tone="accent" /> : null}
+        </View>
+
+        <AppText variant="caption" muted numberOfLines={1}>
           {formatShortDate(desk.updated_at)} · {sourceLabel}
-        </Text>
-      </GlassCard>
+        </AppText>
+      </AppCard>
     </View>
   );
 }
@@ -111,36 +104,31 @@ const styles = StyleSheet.create({
   cell: {
     flex: 1,
     minWidth: 0,
-    minHeight: 158,
+    minHeight: 168,
   },
   cardBody: {
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
   topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  emoji: {
-    fontSize: 30,
-    lineHeight: 36,
+  emojiTile: {
+    width: 44,
+    height: 44,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  menuBtn: {
-    margin: -8,
+  topRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginRight: -8,
   },
   middle: {
-    gap: 6,
-  },
-  title: {
-    fontWeight: '600',
-    lineHeight: 22,
-  },
-  catPill: {
-    alignSelf: 'flex-start',
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
+    minHeight: 48,
   },
 });

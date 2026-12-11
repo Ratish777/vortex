@@ -90,12 +90,13 @@ export function AppCard({
       onPress={onPress}
       onLongPress={onLongPress}
       disabled={disabled}
-      accessibilityRole="button"
+      accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
       accessibilityLabel={accessibilityLabel}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [
         fullHeight && styles.fill,
+        Platform.OS === 'web' && !disabled ? ({ cursor: 'pointer' } as unknown as ViewStyle) : undefined,
         hoverLift,
         webTransition,
         pressed && { opacity: 0.92 },

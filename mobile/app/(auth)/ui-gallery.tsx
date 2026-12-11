@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { VortexLogo } from '../../components/common/VortexLogo';
+import { AppSidebar } from '../../components/dashboard/AppSidebar';
+import { DeskCard } from '../../components/dashboard/DeskCard';
+import { DeskRow } from '../../components/dashboard/DeskRow';
+import { SearchBar } from '../../components/dashboard/SearchBar';
+import { ViewToggle } from '../../components/dashboard/ViewToggle';
 import {
   AppButton,
   AppCard,
@@ -20,14 +26,66 @@ import {
   Tooltip,
   useToast,
 } from '../../components/ui';
+import type { Desk } from '../../lib/api';
 import { useAppStore } from '../../stores/useAppStore';
+import { LIGHT_TOKENS } from '../../theme/tokens';
 import { useTokens } from '../../theme/useTokens';
+
+const DEMO_DESKS: Desk[] = [
+  {
+    id: 'demo-1',
+    user_id: 'preview',
+    title: 'Foundations of Data Science',
+    description: 'Textbook & notes',
+    emoji: '📊',
+    category: 'Data Science',
+    color: LIGHT_TOKENS.primary,
+    embed_key: 'gemini-embedding-2:768',
+    source_count: 3,
+    archived: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'demo-2',
+    user_id: 'preview',
+    title: 'Operating Systems',
+    description: 'MIT 6.828',
+    emoji: '💻',
+    category: 'Systems',
+    color: LIGHT_TOKENS.accent,
+    embed_key: 'gemini-embedding-2:768',
+    source_count: 5,
+    archived: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+  {
+    id: 'demo-3',
+    user_id: 'preview',
+    title: 'Linear Algebra',
+    description: 'Eigenvalues & SVD',
+    emoji: '📐',
+    category: 'Math',
+    color: LIGHT_TOKENS.primary,
+    embed_key: 'gemini-embedding-2:768',
+    source_count: 2,
+    archived: false,
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  },
+];
 
 export default function UiGalleryScreen() {
   const { tokens, space, isDark } = useTokens();
+  const { width } = useWindowDimensions();
   const setThemeMode = useAppStore((s) => s.setThemeMode);
   const { showToast } = useToast();
 
+  const [tab, setTab] = useState<'primitives' | 'dashboard'>('dashboard');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(width < 1024);
+  const [viewMode, setViewMode] = useState<'tile' | 'list'>('tile');
+  const [searchQ, setSearchQ] = useState('');
   const [seg, setSeg] = useState<'ask' | 'quiz' | 'feynman'>('ask');
   const [sw, setSw] = useState(true);
   const [speed, setSpeed] = useState(1.0);
@@ -35,8 +93,104 @@ export default function UiGalleryScreen() {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  const isPhone = width < 600;
+  const effectiveCollapsed = width < 1024 ? true : sidebarCollapsed;
+
   return (
     <View style={[styles.screen, { backgroundColor: tokens.background }]}>
+      {tab === 'dashboard' ? (
+        <View style={{ flex: 1, flexDirection: 'row' }}>
+          {!isPhone ? (
+            <AppSidebar
+              collapsed={effectiveCollapsed}
+              onToggleCollapse={() => setSidebarCollapsed((v) => !v)}
+              onNewDesk={() => showToast('New Desk')}
+              showArchived={false}
+              onSelectArchived={() => {}}
+              recentDesks={DEMO_DESKS}
+              onOpenDesk={() => {}}
+              userName="Ratis Student"
+              userEmail="student@university.edu"
+              onOpenSettings={() => showToast('Settings modal')}
+              onSwitchAccount={() => {}}
+              onSignOut={() => setConfirmOpen(true)}
+            />
+          ) : null}
+
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ padding: isPhone ? space.lg : space.xxl, gap: space.lg, maxWidth: 1120, width: '100%', alignSelf: 'center' }}>
+            {isPhone ? (
+              <View style={[styles.header, { borderBottomWidth: 1, borderBottomColor: tokens.border, paddingBottom: space.sm }]}>
+                <VortexLogo size={28} />
+                <Avatar name="Ratis" size={32} />
+              </View>
+            ) : null}
+
+            <View style={styles.header}>
+              <View style={{ flex: 1, minWidth: 180, gap: 2 }}>
+                <AppText variant="display">Good morning, Ratis</AppText>
+                <AppText variant="small" muted>
+                  Your study Desks · {DEMO_DESKS.length}
+                </AppText>
+              </View>
+              <View style={{ flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' }}>
+                <SegmentedControl
+                  value={tab}
+                  onChange={setTab}
+                  options={[
+                    { value: 'dashboard', label: 'Dashboard' },
+                    { value: 'primitives', label: 'Primitives' },
+                  ]}
+                  style={{ minWidth: 220 }}
+                />
+                <SegmentedControl
+                  value={isDark ? 'dark' : 'light'}
+                  onChange={(m) => setThemeMode(m)}
+                  options={[
+                    { value: 'light', label: 'Light' },
+                    { value: 'dark', label: 'Dark' },
+                  ]}
+                  style={{ minWidth: 148 }}
+                />
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', gap: space.md, alignItems: 'center', flexWrap: 'wrap' }}>
+              <SearchBar value={searchQ} onChangeText={setSearchQ} style={{ flex: 1, minWidth: 200 }} />
+              <ViewToggle value={viewMode} onChange={setViewMode} />
+            </View>
+
+            {viewMode === 'tile' ? (
+              <View style={{ flexDirection: isPhone ? 'column' : 'row', gap: space.lg }}>
+                {DEMO_DESKS.map((d, idx) => (
+                  <DeskCard
+                    key={d.id}
+                    desk={d}
+                    processing={idx === 0}
+                    onPress={() => {}}
+                    onRename={() => {}}
+                    onArchive={() => {}}
+                    onDelete={() => setConfirmOpen(true)}
+                  />
+                ))}
+              </View>
+            ) : (
+              <View>
+                {DEMO_DESKS.map((d, idx) => (
+                  <DeskRow
+                    key={d.id}
+                    desk={d}
+                    processing={idx === 0}
+                    onPress={() => {}}
+                    onRename={() => {}}
+                    onArchive={() => {}}
+                    onDelete={() => setConfirmOpen(true)}
+                  />
+                ))}
+              </View>
+            )}
+          </ScrollView>
+        </View>
+      ) : (
       <ScrollView contentContainerStyle={[styles.scroll, { padding: space.lg, gap: space.lg }]}>
         <View style={styles.header}>
           <View style={{ flex: 1, gap: 2 }}>
@@ -45,6 +199,15 @@ export default function UiGalleryScreen() {
               Phase U1 shared primitives ({isDark ? 'Dark' : 'Light'} theme)
             </AppText>
           </View>
+          <SegmentedControl
+            value={tab}
+            onChange={setTab}
+            options={[
+              { value: 'dashboard', label: 'Dashboard' },
+              { value: 'primitives', label: 'Primitives' },
+            ]}
+            style={{ width: 170 }}
+          />
           <SegmentedControl
             value={isDark ? 'dark' : 'light'}
             onChange={(m) => setThemeMode(m)}
@@ -159,6 +322,7 @@ export default function UiGalleryScreen() {
         />
         <ErrorState message="Example error card using shared danger surface tokens." onRetry={() => {}} />
       </ScrollView>
+      )}
 
       <BottomSheet visible={sheetOpen} onDismiss={() => setSheetOpen(false)} title="Bottom Sheet">
         <AppText variant="body" muted>

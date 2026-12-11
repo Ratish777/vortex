@@ -1,103 +1,106 @@
 import { StyleSheet, View } from 'react-native';
-import { IconButton, Text, useTheme } from 'react-native-paper';
 import type { Desk } from '../../lib/api';
-import { getVortexPalette } from '../../lib/theme';
-import { GlassCard } from '../common/GlassCard';
+import { useTokens } from '../../theme/useTokens';
+import { AppButton, AppCard, AppChip, AppMenu, AppText, ProgressRing } from '../ui';
 import { formatShortDate } from './DeskCard';
 
 interface DeskRowProps {
   desk: Desk;
+  processing?: boolean;
   onPress: () => void;
-  onEdit: () => void;
+  onRename: () => void;
+  onArchive: () => void;
   onDelete: () => void;
 }
 
-export function DeskRow({ desk, onPress, onEdit, onDelete }: DeskRowProps) {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+export function DeskRow({
+  desk,
+  processing = false,
+  onPress,
+  onRename,
+  onArchive,
+  onDelete,
+}: DeskRowProps) {
+  const { tokens, radius, space } = useTokens();
   const sourceLabel = `${desk.source_count} ${desk.source_count === 1 ? 'source' : 'sources'}`;
 
   return (
-    <GlassCard borderRadius={14} padding={12} style={styles.rowCard} onPress={onPress}>
-      <View style={styles.row}>
-        <Text style={styles.emoji}>{desk.emoji || '📘'}</Text>
-        <View style={styles.textWrap}>
-          <View style={styles.titleLine}>
-            <Text
-              variant="titleSmall"
-              numberOfLines={1}
-              style={[styles.title, { color: palette.textPrimary }]}
-            >
-              {desk.title}
-            </Text>
-            {desk.category ? (
-              <View
-                style={[
-                  styles.catPill,
-                  { backgroundColor: palette.pillBg, borderColor: palette.glassBorder },
-                ]}
-              >
-                <Text variant="labelSmall" style={{ color: palette.accentTeal }}>
-                  {desk.category}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-          <Text variant="labelSmall" style={{ color: palette.textSecondary }} numberOfLines={1}>
-            {formatShortDate(desk.updated_at)} · {sourceLabel}
-          </Text>
+    <AppCard
+      padding={space.md}
+      style={{ marginBottom: space.sm }}
+      onPress={onPress}
+      accessibilityLabel={`Open Desk ${desk.title}`}
+    >
+      <View style={[styles.row, { gap: space.md }]}>
+        <View
+          style={[
+            styles.emojiTile,
+            { backgroundColor: tokens.surface2, borderColor: tokens.border, borderRadius: radius.md },
+          ]}
+        >
+          <AppText variant="body">{desk.emoji || '📘'}</AppText>
         </View>
-        <IconButton
-          icon="pencil-outline"
-          size={18}
-          iconColor={palette.textSecondary}
-          onPress={onEdit}
-          style={{ margin: 0 }}
-          accessibilityLabel={`Edit ${desk.title}`}
-        />
-        <IconButton
-          icon="delete-outline"
-          size={18}
-          iconColor={palette.textSecondary}
-          onPress={onDelete}
-          style={{ margin: 0 }}
-          accessibilityLabel={`Delete ${desk.title}`}
+
+        <View style={styles.textWrap}>
+          <View style={[styles.titleLine, { gap: space.sm }]}>
+            <AppText variant="body" weight="600" numberOfLines={1} style={styles.title}>
+              {desk.title}
+            </AppText>
+            {desk.category ? <AppChip label={desk.category} tone="accent" /> : null}
+          </View>
+          <AppText variant="caption" muted numberOfLines={1}>
+            {formatShortDate(desk.updated_at)} · {sourceLabel}
+          </AppText>
+        </View>
+
+        {processing ? <ProgressRing progress={0.45} size={20} /> : null}
+
+        <AppMenu
+          renderAnchor={(open) => (
+            <AppButton
+              variant="icon"
+              icon="dots-vertical"
+              accessibilityLabel={`Options for ${desk.title}`}
+              onPress={open}
+            />
+          )}
+          items={[
+            { label: 'Rename & edit', icon: 'pencil-outline', onPress: onRename },
+            {
+              label: desk.archived ? 'Restore from archive' : 'Archive Desk',
+              icon: desk.archived ? 'archive-arrow-up-outline' : 'archive-arrow-down-outline',
+              onPress: onArchive,
+            },
+            { label: 'Delete Desk', icon: 'delete-outline', danger: true, onPress: onDelete },
+          ]}
         />
       </View>
-    </GlassCard>
+    </AppCard>
   );
 }
 
 const styles = StyleSheet.create({
-  rowCard: {
-    marginBottom: 8,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
   },
-  emoji: {
-    fontSize: 24,
-    marginLeft: 2,
+  emojiTile: {
+    width: 40,
+    height: 40,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   textWrap: {
     flex: 1,
     gap: 2,
+    minWidth: 0,
   },
   titleLine: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
   },
   title: {
-    fontWeight: '600',
     flexShrink: 1,
-  },
-  catPill: {
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: 8,
-    paddingVertical: 1,
   },
 });

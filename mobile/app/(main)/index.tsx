@@ -1,4 +1,3 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { type ComponentRef, useEffect, useMemo, useRef, useState } from 'react';
@@ -7,21 +6,32 @@ import {
   Pressable,
   ScrollView,
   StyleSheet,
+  type TextInput as RNTextInput,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Button, Chip, Dialog, Portal, Text, TextInput, useTheme } from 'react-native-paper';
+import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { EmptyState } from '../../components/common/EmptyState';
-import { ErrorState } from '../../components/common/ErrorState';
-import { AmbientBackdrop } from '../../components/common/GlassCard';
-import { Skeleton } from '../../components/common/Skeleton';
 import { VortexLogo } from '../../components/common/VortexLogo';
+import { AppSidebar } from '../../components/dashboard/AppSidebar';
 import { DeskCard, DeskGridSpacer } from '../../components/dashboard/DeskCard';
 import { DeskRow } from '../../components/dashboard/DeskRow';
 import { SearchBar } from '../../components/dashboard/SearchBar';
 import { ViewToggle } from '../../components/dashboard/ViewToggle';
 import { SettingsPopup } from '../../components/settings/SettingsPopup';
+import {
+  AppButton,
+  AppChip,
+  AppDialog,
+  AppMenu,
+  AppText,
+  Avatar,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  Skeleton,
+  useToast,
+} from '../../components/ui';
 import {
   useCreateDesk,
   useDeleteDesk,
@@ -29,34 +39,48 @@ import {
   useUpdateDesk,
 } from '../../hooks/useDesks';
 import { fetchSettings, updateSettings, type Desk } from '../../lib/api';
+import { signOutUser } from '../../lib/auth';
 import { cache } from '../../lib/cache';
 import { flushOutbox } from '../../lib/outbox';
-import { getVortexPalette, glassDialogStyle } from '../../lib/theme';
 import { useAppStore } from '../../stores/useAppStore';
+import { useTokens } from '../../theme/useTokens';
 
 type GridItem = Desk | { id: string; __spacer: true };
 
 const PRESET_EMOJIS = ['📘', '🤖', '📐', '🧬', '💻', '🔒', '⚛️', '📊', '🌍', '🎨', '🧠', '📝'];
 const DEFAULT_CATEGORIES = ['Math', 'Science'];
 
+function greetingPrefix(): string {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardScreen() {
-  const theme = useTheme();
-  const palette = getVortexPalette(theme.dark);
+  const { tokens, radius, space } = useTokens();
   const { width } = useWindowDimensions();
   const router = useRouter();
-  const isWide = width >= 920;
+  const { showToast } = useToast();
+
+  const isPhone = width < 600;
+  const isWide = width >= 1024;
+  const [sidebarManual, setSidebarManual] = useState<boolean | null>(null);
+  const sidebarCollapsed = sidebarManual ?? !isWide;
 
   const user = useAppStore((s) => s.user);
   const userId = user?.uid ?? 'anon';
-  const userName = user?.name || user?.email || 'User';
+  const userName = user?.name || user?.email?.split('@')[0] || 'Student';
   const viewMode = useAppStore((s) => s.viewMode);
   const setViewMode = useAppStore((s) => s.setViewMode);
+  const setPrefillEmail = useAppStore((s) => s.setPrefillEmail);
 
+  const searchRef = useRef<ComponentRef<typeof RNTextInput> | null>(null);
+  const [phoneSearchOpen, setPhoneSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('');
   const [savedCategories, setSavedCategories] = useState<string[]>(DEFAULT_CATEGORIES);
-  const catScrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const catScrollXRef = useRef(0);
 
   // Create / Edit Desk modal state
   const [modalOpen, setModalOpen] = useState(false);
@@ -67,11 +91,11 @@ export default function DashboardScreen() {
   const [deskCategory, setDeskCategory] = useState('');
   const [inlineCategory, setInlineCategory] = useState('');
 
-  // Standalone "+ Category" dialog
+  // Standalone Category modal + Delete confirm + Sign out confirm + Settings + Privacy
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState('');
-
-  // Settings popup & First-run privacy dialog
+  const [deleteTarget, setDeleteTarget] = useState<Desk | null>(null);
+  const [signOutOpen, setSignOutOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [privacyOpen, setPrivacyOpen] = useState(false);
 
@@ -116,8 +140,7 @@ export default function DashboardScreen() {
     }
   }
 
-  // Always fetch all Desks for the user so categories & counts stay accurate, then filter smoothly.
-  const { data: allDesks, isLoading, isError, error, refetch } = useDesks(query);
+  const { data: allDesks, isLoading, isError, error, refetch } = useDesks(query, showArchived);
   const createDesk = useCreateDesk();
   const updateDeskMut = useUpdateDesk();
   const deleteDesk = useDeleteDesk();
@@ -135,8 +158,8 @@ export default function DashboardScreen() {
     );
   }, [allDesks, selectedCategory]);
 
-  const numColumns =
-    width >= 1360 ? 5 : width >= 1060 ? 4 : width >= 760 ? 3 : width >= 500 ? 2 : 1;
+  const contentWidth = isPhone ? width : width - (sidebarCollapsed ? 72 : 280);
+  const numColumns = isPhone ? 1 : contentWidth >= 980 ? 3 : contentWidth >= 600 ? 2 : 1;
 
   const tileData = useMemo<GridItem[]>(() => {
     if (filteredDesks.length === 0) return [];
@@ -187,14 +210,6 @@ export default function DashboardScreen() {
     setCategoryModalOpen(false);
   }
 
-  async function handleRemoveCategory(cat: string) {
-    const next = savedCategories.filter((c) => c.toLowerCase() !== cat.toLowerCase());
-    await persistCategories(next);
-    if (selectedCategory.toLowerCase() === cat.toLowerCase()) {
-      setSelectedCategory('');
-    }
-  }
-
   async function handleSaveDesk() {
     if (!title.trim()) return;
     const finalCat = deskCategory.trim();
@@ -209,6 +224,7 @@ export default function DashboardScreen() {
         emoji: emoji.trim() || '📘',
         category: finalCat,
       });
+      showToast('Desk updated', 'success');
     } else {
       await createDesk.mutateAsync({
         title: title.trim(),
@@ -216,660 +232,475 @@ export default function DashboardScreen() {
         emoji: emoji.trim() || '📘',
         category: finalCat,
       });
+      showToast('Desk created', 'success');
     }
     setModalOpen(false);
   }
 
-  const avatarInitial = (userName[0] || 'V').toUpperCase();
-  const horizontalPad = isWide ? 24 : 14;
-  // Cap visible category strip to max ~4 pills; Flexbox flexShrink prevents overlap with Search.
-  const canSlideCats = categories.length >= 4;
+  async function handleToggleArchive(desk: Desk) {
+    await updateDeskMut.mutateAsync({ id: desk.id, archived: !desk.archived });
+    showToast(desk.archived ? 'Restored from archive' : 'Desk archived', 'success');
+  }
 
-  function slideCategories(delta: number) {
-    const nextX = Math.max(0, catScrollXRef.current + delta);
-    catScrollXRef.current = nextX;
-    catScrollRef.current?.scrollTo({ x: nextX, animated: true });
+  async function confirmDeleteDesk() {
+    if (!deleteTarget) return;
+    await deleteDesk.mutateAsync(deleteTarget.id);
+    setDeleteTarget(null);
+    showToast('Desk deleted', 'success');
+  }
+
+  async function handleSwitchAccount() {
+    setPrefillEmail('');
+    await cache.deleteByPrefix(`${userId}:`);
+    await signOutUser();
+  }
+
+  async function handleSignOutConfirmed() {
+    setSignOutOpen(false);
+    await cache.deleteByPrefix(`${userId}:`);
+    await signOutUser();
   }
 
   return (
-    <AmbientBackdrop>
-      <SafeAreaView style={styles.screen} edges={['top']}>
-        {/* Full-screen Google NotebookLM style top bar */}
-        <View
-          style={[
-            styles.topBar,
-            {
-              paddingHorizontal: horizontalPad,
-              borderBottomColor: palette.glassBorder,
-            },
-          ]}
-        >
-          <View style={styles.topLeft}>
-            <VortexLogo size={32} />
-            {isWide ? (
-              <View style={styles.catBarGroup}>
-                {canSlideCats ? (
-                  <Pressable
-                    onPress={() => slideCategories(-140)}
-                    accessibilityLabel="Previous categories"
-                    style={({ pressed }) => [
-                      styles.slideArrow,
-                      { backgroundColor: palette.pillBg },
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name="chevron-left" size={16} color={palette.textSecondary} />
-                  </Pressable>
-                ) : null}
-
-                <View style={[styles.catScrollBox, { maxWidth: 410 }]}>
-                  <ScrollView
-                    ref={catScrollRef}
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    scrollEventThrottle={16}
-                    onScroll={(e) => {
-                      catScrollXRef.current = e.nativeEvent.contentOffset.x;
-                    }}
-                    contentContainerStyle={styles.navCats}
-                  >
-                    <Pressable
-                      onPress={() => setSelectedCategory('')}
-                      style={[
-                        styles.catTab,
-                        !selectedCategory && { backgroundColor: palette.pillBg },
-                      ]}
-                    >
-                      <Text
-                        variant="labelLarge"
-                        numberOfLines={1}
-                        style={{
-                          color: !selectedCategory ? palette.textPrimary : palette.textSecondary,
-                          fontWeight: !selectedCategory ? '600' : '500',
-                        }}
-                      >
-                        All
-                      </Text>
-                    </Pressable>
-                    {categories.map((cat) => {
-                      const active = selectedCategory.toLowerCase() === cat.toLowerCase();
-                      return (
-                        <Pressable
-                          key={cat}
-                          onPress={() => setSelectedCategory(active ? '' : cat)}
-                          style={[
-                            styles.catTab,
-                            active && { backgroundColor: palette.pillBg },
-                          ]}
-                        >
-                          <Text
-                            variant="labelLarge"
-                            numberOfLines={1}
-                            style={{
-                              color: active ? palette.textPrimary : palette.textSecondary,
-                              fontWeight: active ? '600' : '500',
-                            }}
-                          >
-                            {cat}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-
-                {canSlideCats ? (
-                  <Pressable
-                    onPress={() => slideCategories(140)}
-                    accessibilityLabel="Next categories"
-                    style={({ pressed }) => [
-                      styles.slideArrow,
-                      { backgroundColor: palette.pillBg },
-                      pressed && { opacity: 0.7 },
-                    ]}
-                  >
-                    <MaterialCommunityIcons name="chevron-right" size={16} color={palette.textSecondary} />
-                  </Pressable>
-                ) : null}
-
-                <Pressable
-                  onPress={() => setCategoryModalOpen(true)}
-                  style={[styles.catAddBtn, { backgroundColor: palette.pillBg, borderColor: palette.glassBorder }]}
-                >
-                  <MaterialCommunityIcons name="plus" size={15} color={palette.accentTeal} />
-                  <Text variant="labelMedium" numberOfLines={1} style={{ color: palette.accentTeal, fontWeight: '600' }}>
-                    Categories
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-          </View>
-
-          <View style={styles.topRight}>
-            {isWide ? (
-              <SearchBar value={query} onChangeText={setQuery} style={styles.wideSearch} />
-            ) : null}
-            <ViewToggle value={viewMode} onChange={setViewMode} />
-            <Pressable
-              onPress={() => setSettingsOpen(true)}
-              accessibilityLabel="Settings"
-              style={({ pressed }) => [
-                styles.iconCircle,
-                { backgroundColor: palette.glass, borderColor: palette.glassBorder },
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <MaterialCommunityIcons name="cog-outline" size={20} color={palette.textPrimary} />
-            </Pressable>
-            <Pressable
-              onPress={() => router.push('/(main)/settings/profile')}
-              accessibilityLabel="Profile"
-              style={({ pressed }) => [
-                styles.avatarCircle,
-                { backgroundColor: palette.accentIndigo },
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <Text variant="labelLarge" style={[styles.avatarText, { color: palette.onPrimary }]}>
-                {avatarInitial}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-
-        {/* Mobile / Narrow Search + Categories strip */}
-        {!isWide ? (
-          <View style={[styles.narrowFilterWrap, { paddingHorizontal: horizontalPad }]}>
-            <SearchBar value={query} onChangeText={setQuery} />
-            <View style={styles.catBarGroup}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ flex: 1 }}
-                contentContainerStyle={styles.navCats}
-              >
-                <Chip selected={!selectedCategory} compact onPress={() => setSelectedCategory('')}>
-                  All
-                </Chip>
-                {categories.map((cat) => (
-                  <Chip
-                    key={cat}
-                    compact
-                    selected={selectedCategory.toLowerCase() === cat.toLowerCase()}
-                    onPress={() =>
-                      setSelectedCategory(
-                        selectedCategory.toLowerCase() === cat.toLowerCase() ? '' : cat,
-                      )
-                    }
-                  >
-                    {cat}
-                  </Chip>
-                ))}
-              </ScrollView>
-              <Chip icon="plus" compact onPress={() => setCategoryModalOpen(true)}>
-                Categories
-              </Chip>
-            </View>
-          </View>
-        ) : null}
-
-        {/* Section Header + + New Desk pill matching Google NotebookLM */}
-        <View style={[styles.subHeader, { paddingHorizontal: horizontalPad }]}>
-          <View style={styles.subHeaderLeft}>
-            <Text variant="headlineSmall" style={[styles.sectionTitle, { color: palette.textPrimary }]}>
-              {selectedCategory ? selectedCategory : 'My Desks'}
-            </Text>
-            <View style={[styles.countChip, { backgroundColor: palette.pillBg }]}>
-              <Text variant="labelSmall" style={{ color: palette.textSecondary }}>
-                {filteredDesks.length}
-              </Text>
-            </View>
-            {selectedCategory ? (
-              <Pressable
-                onPress={() => handleRemoveCategory(selectedCategory)}
-                style={[styles.clearCatPill, { backgroundColor: palette.pillBg }]}
-              >
-                <Text variant="labelSmall" style={{ color: palette.textSecondary }}>
-                  Remove filter tag ×
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-
-          <Button
-            mode="contained"
-            icon="plus"
-            onPress={openNewDeskModal}
-            buttonColor={palette.accentIndigo}
-            textColor={palette.onPrimary}
-            style={styles.newDeskBtn}
-            contentStyle={styles.newDeskBtnInner}
-          >
-            New Desk
-          </Button>
-        </View>
-
-        {/* Full-screen Desks Grid / List */}
-        <View style={[styles.body, { paddingHorizontal: horizontalPad }]}>
-          {isLoading ? (
-            <Skeleton label="Loading your Desks..." />
-          ) : isError ? (
-            <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
-          ) : filteredDesks.length === 0 ? (
-            <EmptyState
-              title={
-                query || selectedCategory
-                  ? 'No matching Desks'
-                  : 'No Desks yet'
-              }
-              description={
-                query || selectedCategory
-                  ? 'Try another search term or switch categories.'
-                  : 'Create your first Desk to start organizing sources, chatting, and generating study tools.'
-              }
-              actionLabel={query ? undefined : 'New Desk'}
-              onAction={query ? undefined : openNewDeskModal}
+    <View style={[styles.root, { backgroundColor: tokens.background }]}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <View style={styles.shellRow}>
+          {!isPhone ? (
+            <AppSidebar
+              collapsed={sidebarCollapsed}
+              onToggleCollapse={() => setSidebarManual((prev) => !(prev ?? !isWide))}
+              onNewDesk={openNewDeskModal}
+              onFocusSearch={() => searchRef.current?.focus()}
+              showArchived={showArchived}
+              onSelectArchived={setShowArchived}
+              recentDesks={allDesks ?? []}
+              onOpenDesk={(id) => router.push(`/(main)/desk/${id}`)}
+              userName={userName}
+              userEmail={user?.email || ''}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onSwitchAccount={handleSwitchAccount}
+              onSignOut={() => setSignOutOpen(true)}
             />
-          ) : viewMode === 'tile' ? (
-            <FlatList
-              key={`tile-${numColumns}`}
-              data={tileData}
-              keyExtractor={(item) => item.id}
-              numColumns={numColumns}
-              columnWrapperStyle={numColumns > 1 ? styles.gridRow : undefined}
-              contentContainerStyle={styles.gridContent}
-              showsVerticalScrollIndicator={false}
-              renderItem={({ item }) =>
-                '__spacer' in item ? (
-                  <DeskGridSpacer />
-                ) : (
-                  <DeskCard
-                    desk={item as Desk}
-                    onPress={() => router.push(`/(main)/desk/${item.id}`)}
-                    onEdit={() => openEditDeskModal(item as Desk)}
-                    onDelete={() => deleteDesk.mutate(item.id)}
+          ) : null}
+
+          <View style={styles.main}>
+            {/* Phone top app bar */}
+            {isPhone ? (
+              <View
+                style={[
+                  styles.phoneBar,
+                  {
+                    backgroundColor: tokens.surface,
+                    borderBottomColor: tokens.border,
+                    paddingHorizontal: space.lg,
+                    paddingVertical: space.sm,
+                  },
+                ]}
+              >
+                <VortexLogo size={30} />
+                <View style={[styles.phoneRight, { gap: space.xs }]}>
+                  <AppButton
+                    variant="icon"
+                    icon="magnify"
+                    accessibilityLabel="Toggle search"
+                    onPress={() => setPhoneSearchOpen((v) => !v)}
                   />
-                )
-              }
-            />
-          ) : (
-            <FlatList
-              key="list"
-              data={filteredDesks}
-              keyExtractor={(item) => item.id}
-              contentContainerStyle={styles.listContent}
-              showsVerticalScrollIndicator={false}
-              renderItem={({ item }) => (
-                <DeskRow
-                  desk={item}
-                  onPress={() => router.push(`/(main)/desk/${item.id}`)}
-                  onEdit={() => openEditDeskModal(item)}
-                  onDelete={() => deleteDesk.mutate(item.id)}
-                />
-              )}
-            />
-          )}
-        </View>
-
-        {/* Google-style Settings Popover Menu */}
-        <SettingsPopup visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
-
-        <Portal>
-          {/* New / Edit Desk Modal with Emoji beside Name & Category assignment */}
-          <Dialog
-            visible={modalOpen}
-            onDismiss={() => setModalOpen(false)}
-            style={glassDialogStyle(palette, 500)}
-          >
-            <Dialog.Title>{editingDesk ? 'Edit Desk' : 'New Desk'}</Dialog.Title>
-            <Dialog.Content style={styles.dialogContent}>
-              <View style={styles.nameEmojiRow}>
-                <TextInput
-                  label="Emoji"
-                  mode="outlined"
-                  value={emoji}
-                  onChangeText={(t) => setEmoji(t.slice(0, 4))}
-                  style={styles.emojiInput}
-                  contentStyle={{ textAlign: 'center', fontSize: 22 }}
-                  outlineStyle={{ borderRadius: 12 }}
-                />
-                <TextInput
-                  label="Desk Name"
-                  mode="outlined"
-                  value={title}
-                  onChangeText={setTitle}
-                  style={{ flex: 1 }}
-                  outlineStyle={{ borderRadius: 12 }}
-                />
-              </View>
-
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.emojiStrip}
-              >
-                {PRESET_EMOJIS.map((e) => (
-                  <Pressable
-                    key={e}
-                    onPress={() => setEmoji(e)}
-                    style={[
-                      styles.emojiChip,
+                  <AppMenu
+                    renderAnchor={(open) => (
+                      <Pressable
+                        onPress={open}
+                        accessibilityRole="button"
+                        accessibilityLabel="Open profile menu"
+                        style={styles.avatarTouch}
+                      >
+                        <Avatar name={userName} size={34} />
+                      </Pressable>
+                    )}
+                    items={[
                       {
-                        backgroundColor: emoji === e ? palette.glassIndigo : palette.pillBg,
-                        borderColor: emoji === e ? palette.accentIndigo : palette.glassBorder,
+                        label: showArchived ? 'All Desks' : 'Archived Desks',
+                        icon: 'archive-outline',
+                        onPress: () => setShowArchived((v) => !v),
+                      },
+                      { label: 'Settings', icon: 'cog-outline', onPress: () => setSettingsOpen(true) },
+                      {
+                        label: 'Switch account',
+                        icon: 'account-switch-outline',
+                        onPress: handleSwitchAccount,
+                      },
+                      {
+                        label: 'Sign out',
+                        icon: 'logout',
+                        danger: true,
+                        onPress: () => setSignOutOpen(true),
                       },
                     ]}
-                  >
-                    <Text style={{ fontSize: 18 }}>{e}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
+                  />
+                </View>
+              </View>
+            ) : null}
 
-              <TextInput
-                label="Description (optional)"
-                mode="outlined"
-                value={description}
-                onChangeText={setDescription}
-                outlineStyle={{ borderRadius: 12 }}
-              />
-
-              <Text variant="labelMedium" style={{ color: palette.textSecondary, marginTop: 2 }}>
-                Category
-              </Text>
-              <View style={styles.catChipsWrap}>
-                <Chip
-                  compact
-                  selected={!deskCategory}
-                  onPress={() => setDeskCategory('')}
-                >
-                  None
-                </Chip>
-                {categories.map((cat) => (
-                  <Chip
-                    key={cat}
-                    compact
-                    selected={deskCategory.toLowerCase() === cat.toLowerCase()}
-                    onPress={() => setDeskCategory(cat)}
-                  >
-                    {cat}
-                  </Chip>
-                ))}
+            {/* Main content container */}
+            <View
+              style={[
+                styles.mainInner,
+                {
+                  paddingHorizontal: isPhone ? space.lg : space.xxl,
+                  paddingTop: isPhone ? space.lg : space.xl,
+                  gap: space.lg,
+                },
+              ]}
+            >
+              {/* Greeting header + View toggle */}
+              <View style={styles.headerRow}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <AppText variant="display">
+                    {greetingPrefix()}, {userName.split(/\s+/)[0]}
+                  </AppText>
+                  <AppText variant="small" muted>
+                    {showArchived ? 'Archived Desks' : 'Your study Desks'} · {filteredDesks.length}
+                  </AppText>
+                </View>
+                <ViewToggle value={viewMode} onChange={setViewMode} />
               </View>
 
-              <View style={styles.inlineCatRow}>
-                <TextInput
-                  label="Add new category (e.g. Math, Biology)"
-                  mode="outlined"
-                  dense
-                  value={inlineCategory}
-                  onChangeText={setInlineCategory}
-                  onSubmitEditing={addCategoryInline}
-                  style={{ flex: 1 }}
-                  outlineStyle={{ borderRadius: 12 }}
+              {/* Search pill + category filter row */}
+              {(!isPhone || phoneSearchOpen || query.length > 0) ? (
+                <SearchBar
+                  inputRef={searchRef}
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search Desks..."
                 />
-                <Button
-                  mode="outlined"
-                  compact
-                  disabled={!inlineCategory.trim()}
-                  onPress={addCategoryInline}
-                  style={{ borderRadius: 999 }}
+              ) : null}
+
+              <View style={[styles.catsRow, { gap: space.sm }]}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}
+                  style={{ flex: 1 }}
                 >
-                  Add
-                </Button>
+                  <AppChip
+                    label="All"
+                    selected={!selectedCategory}
+                    onPress={() => setSelectedCategory('')}
+                  />
+                  {categories.map((cat) => {
+                    const active = selectedCategory.toLowerCase() === cat.toLowerCase();
+                    return (
+                      <AppChip
+                        key={cat}
+                        label={cat}
+                        selected={active}
+                        onPress={() => setSelectedCategory(active ? '' : cat)}
+                      />
+                    );
+                  })}
+                  <AppChip
+                    label="New category"
+                    icon="plus"
+                    onPress={() => setCategoryModalOpen(true)}
+                  />
+                </ScrollView>
               </View>
-            </Dialog.Content>
-            <Dialog.Actions style={styles.dialogActions}>
-              <Button onPress={() => setModalOpen(false)}>Cancel</Button>
-              <Button
-                mode="contained"
-                buttonColor={palette.accentIndigo}
-                textColor={palette.onPrimary}
-                style={{ borderRadius: 999 }}
+
+              {/* Body list / grid / loading / empty */}
+              <View style={styles.listArea}>
+                {isLoading ? (
+                  <View style={{ gap: space.md }}>
+                    <Skeleton rows={3} label="Loading Desks..." />
+                    <Skeleton rows={3} />
+                  </View>
+                ) : isError ? (
+                  <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
+                ) : filteredDesks.length === 0 ? (
+                  <EmptyState
+                    icon={showArchived ? 'archive-outline' : 'notebook-outline'}
+                    title={
+                      showArchived
+                        ? 'No archived Desks'
+                        : query || selectedCategory
+                          ? 'No matching Desks'
+                          : 'Welcome to Vortex'
+                    }
+                    description={
+                      showArchived
+                        ? 'Desks you archive will stay safely tucked here.'
+                        : query || selectedCategory
+                          ? 'Try a different keyword or clear the category filter.'
+                          : 'Create your first Desk to organize textbooks, ask grounded questions, and generate study tools.'
+                    }
+                    actionLabel={!showArchived && !query ? 'Create your first Desk' : undefined}
+                    onAction={!showArchived && !query ? openNewDeskModal : undefined}
+                  />
+                ) : viewMode === 'tile' ? (
+                  <FlatList
+                    key={`tile-${numColumns}`}
+                    data={tileData}
+                    keyExtractor={(item) => item.id}
+                    numColumns={numColumns}
+                    columnWrapperStyle={numColumns > 1 ? { gap: space.lg } : undefined}
+                    contentContainerStyle={{ gap: space.lg, paddingBottom: 96 }}
+                    showsVerticalScrollIndicator={false}
+                    renderItem={({ item }) =>
+                      '__spacer' in item ? (
+                        <DeskGridSpacer />
+                      ) : (
+                        <DeskCard
+                          desk={item as Desk}
+                          onPress={() => router.push(`/(main)/desk/${item.id}`)}
+                          onRename={() => openEditDeskModal(item as Desk)}
+                          onArchive={() => handleToggleArchive(item as Desk)}
+                          onDelete={() => setDeleteTarget(item as Desk)}
+                        />
+                      )
+                    }
+                  />
+                ) : (
+                  <FlatList
+                    key="list"
+                    data={filteredDesks}
+                    keyExtractor={(item) => item.id}
+                    contentContainerStyle={{ paddingBottom: 96 }}
+                    showsVerticalScrollIndicator={false}
+                    renderItem={({ item }) => (
+                      <DeskRow
+                        desk={item}
+                        onPress={() => router.push(`/(main)/desk/${item.id}`)}
+                        onRename={() => openEditDeskModal(item)}
+                        onArchive={() => handleToggleArchive(item)}
+                        onDelete={() => setDeleteTarget(item)}
+                      />
+                    )}
+                  />
+                )}
+              </View>
+            </View>
+
+            {/* Phone Floating New Desk Button */}
+            {isPhone ? (
+              <View style={[styles.fabWrap, { right: space.lg, bottom: space.lg }]}>
+                <AppButton
+                  variant="filled"
+                  icon="plus"
+                  label="New Desk"
+                  onPress={openNewDeskModal}
+                  style={{ borderRadius: radius.pill }}
+                />
+              </View>
+            ) : null}
+          </View>
+        </View>
+
+        <SettingsPopup visible={settingsOpen} onDismiss={() => setSettingsOpen(false)} />
+
+        {/* New / Edit Desk Dialog */}
+        <AppDialog
+          visible={modalOpen}
+          onDismiss={() => setModalOpen(false)}
+          title={editingDesk ? 'Edit Desk' : 'New Desk'}
+          maxWidth={500}
+          actions={
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <AppButton variant="text" label="Cancel" onPress={() => setModalOpen(false)} />
+              <AppButton
+                variant="filled"
+                label={editingDesk ? 'Save' : 'Create'}
                 loading={createDesk.isPending || updateDeskMut.isPending}
                 disabled={!title.trim() || createDesk.isPending || updateDeskMut.isPending}
                 onPress={handleSaveDesk}
-              >
-                {editingDesk ? 'Save' : 'Create'}
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-
-          {/* Standalone + Category Modal */}
-          <Dialog
-            visible={categoryModalOpen}
-            onDismiss={() => setCategoryModalOpen(false)}
-            style={glassDialogStyle(palette, 420)}
-          >
-            <Dialog.Title>New Category</Dialog.Title>
-            <Dialog.Content>
-              <TextInput
-                label="Category name (e.g. Maths, Science)"
-                mode="outlined"
-                value={newCategoryName}
-                onChangeText={setNewCategoryName}
-                onSubmitEditing={handleAddCategoryStandalone}
-                outlineStyle={{ borderRadius: 12 }}
               />
-            </Dialog.Content>
-            <Dialog.Actions style={styles.dialogActions}>
-              <Button onPress={() => setCategoryModalOpen(false)}>Cancel</Button>
-              <Button
-                mode="contained"
-                buttonColor={palette.accentIndigo}
-                textColor={palette.onPrimary}
-                style={{ borderRadius: 999 }}
+            </View>
+          }
+        >
+          <View style={{ gap: space.md }}>
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <TextInput
+                label="Emoji"
+                mode="outlined"
+                value={emoji}
+                onChangeText={(t) => setEmoji(t.slice(0, 4))}
+                style={{ width: 68 }}
+                contentStyle={{ textAlign: 'center', fontSize: 22 }}
+                outlineStyle={{ borderRadius: radius.md }}
+              />
+              <TextInput
+                label="Desk Name"
+                mode="outlined"
+                value={title}
+                onChangeText={setTitle}
+                style={{ flex: 1 }}
+                outlineStyle={{ borderRadius: radius.md }}
+              />
+            </View>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: space.xs }}
+            >
+              {PRESET_EMOJIS.map((e) => (
+                <Pressable
+                  key={e}
+                  onPress={() => setEmoji(e)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Choose emoji ${e}`}
+                  style={[
+                    styles.emojiChip,
+                    {
+                      backgroundColor: emoji === e ? tokens.primaryContainer : tokens.surface2,
+                      borderColor: emoji === e ? tokens.primary : tokens.border,
+                      borderRadius: radius.md,
+                    },
+                  ]}
+                >
+                  <AppText variant="body">{e}</AppText>
+                </Pressable>
+              ))}
+            </ScrollView>
+
+            <TextInput
+              label="Description (optional)"
+              mode="outlined"
+              value={description}
+              onChangeText={setDescription}
+              outlineStyle={{ borderRadius: radius.md }}
+            />
+
+            <AppText variant="caption" muted>
+              Category
+            </AppText>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+              <AppChip label="None" selected={!deskCategory} onPress={() => setDeskCategory('')} />
+              {categories.map((cat) => (
+                <AppChip
+                  key={cat}
+                  label={cat}
+                  selected={deskCategory.toLowerCase() === cat.toLowerCase()}
+                  onPress={() => setDeskCategory(cat)}
+                />
+              ))}
+            </View>
+
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <TextInput
+                label="Add new category"
+                mode="outlined"
+                dense
+                value={inlineCategory}
+                onChangeText={setInlineCategory}
+                onSubmitEditing={addCategoryInline}
+                style={{ flex: 1 }}
+                outlineStyle={{ borderRadius: radius.md }}
+              />
+              <AppButton
+                variant="outline"
+                compact
+                label="Add"
+                disabled={!inlineCategory.trim()}
+                onPress={addCategoryInline}
+              />
+            </View>
+          </View>
+        </AppDialog>
+
+        {/* New Category Dialog */}
+        <AppDialog
+          visible={categoryModalOpen}
+          onDismiss={() => setCategoryModalOpen(false)}
+          title="New Category"
+          maxWidth={400}
+          actions={
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <AppButton variant="text" label="Cancel" onPress={() => setCategoryModalOpen(false)} />
+              <AppButton
+                variant="filled"
+                label="Add"
                 disabled={!newCategoryName.trim()}
                 onPress={handleAddCategoryStandalone}
-              >
-                Add Category
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
+              />
+            </View>
+          }
+        >
+          <TextInput
+            label="Category name (e.g. Physics, AI)"
+            mode="outlined"
+            value={newCategoryName}
+            onChangeText={setNewCategoryName}
+            onSubmitEditing={handleAddCategoryStandalone}
+            outlineStyle={{ borderRadius: radius.md }}
+          />
+        </AppDialog>
 
-          {/* First-run privacy notice (F15) */}
-          <Dialog
-            visible={privacyOpen}
-            dismissable={false}
-            style={glassDialogStyle(palette)}
-          >
-            <Dialog.Title>AI Privacy & App Policies</Dialog.Title>
-            <Dialog.Content>
-              <Text variant="bodyMedium">
-                Uploaded study materials and chat questions are sent to the AI providers selected in
-                your Settings (Gemini by default). You can switch to Local-Only mode anytime under
-                Settings → History and data, or review App Policies under Security & Login.
-              </Text>
-            </Dialog.Content>
-            <Dialog.Actions style={styles.dialogActions}>
-              <Button onPress={() => acceptPrivacy(true)}>Use Local-Only</Button>
-              <Button
-                mode="contained"
-                buttonColor={palette.accentIndigo}
-                textColor={palette.onPrimary}
-                style={{ borderRadius: 999 }}
-                onPress={() => acceptPrivacy(false)}
-              >
-                Accept & Continue
-              </Button>
-            </Dialog.Actions>
-          </Dialog>
-        </Portal>
+        {/* Delete Desk Confirm Dialog (type-to-confirm) */}
+        <ConfirmDialog
+          visible={Boolean(deleteTarget)}
+          onDismiss={() => setDeleteTarget(null)}
+          onConfirm={confirmDeleteDesk}
+          title={`Delete "${deleteTarget?.title ?? ''}"?`}
+          message="This permanently removes this Desk, all uploaded files, chunks, messages, and Studio items."
+          confirmWord="DELETE"
+          confirmLabel="Delete Desk"
+          danger
+          loading={deleteDesk.isPending}
+        />
+
+        {/* Sign Out Confirm Dialog */}
+        <ConfirmDialog
+          visible={signOutOpen}
+          onDismiss={() => setSignOutOpen(false)}
+          onConfirm={handleSignOutConfirmed}
+          title="Sign out of Vortex?"
+          message="Signing out clears this user's local offline cache on this device."
+          confirmLabel="Sign out"
+        />
+
+        {/* First-run Privacy Dialog */}
+        <AppDialog
+          visible={privacyOpen}
+          onDismiss={() => {}}
+          title="AI Privacy & Study Data"
+          actions={
+            <View style={{ flexDirection: 'row', gap: space.sm }}>
+              <AppButton variant="outline" label="Use Local-Only" onPress={() => acceptPrivacy(true)} />
+              <AppButton variant="filled" label="Accept & Continue" onPress={() => acceptPrivacy(false)} />
+            </View>
+          }
+        >
+          <AppText variant="body" muted>
+            Study materials and chat questions are sent only to the AI provider configured in
+            Settings (Gemini by default). You can switch to Local-Only Ollama mode anytime.
+          </AppText>
+        </AppDialog>
       </SafeAreaView>
-    </AmbientBackdrop>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1 },
-  topBar: {
+  root: { flex: 1 },
+  safe: { flex: 1 },
+  shellRow: { flex: 1, flexDirection: 'row' },
+  main: { flex: 1, minWidth: 0, position: 'relative' },
+  phoneBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingVertical: 12,
     borderBottomWidth: 1,
-    gap: 12,
   },
-  topLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    minWidth: 0,
-    overflow: 'hidden',
-  },
-  catBarGroup: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minWidth: 0,
-  },
-  catScrollBox: {
-    overflow: 'hidden',
-    flexShrink: 1,
-  },
-  slideArrow: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  navCats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  catTab: {
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 999,
-    maxWidth: 112,
-  },
-  catAddBtn: {
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 11,
-    paddingVertical: 6,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  topRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  wideSearch: {
-    width: 240,
-  },
-  iconCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarCircle: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontWeight: '700',
-  },
-  narrowFilterWrap: {
-    paddingTop: 10,
-    gap: 10,
-  },
-  subHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 18,
-    paddingBottom: 14,
-    gap: 12,
-  },
-  subHeaderLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    flex: 1,
-  },
-  sectionTitle: {
-    fontWeight: '600',
-  },
-  countChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 3,
-    borderRadius: 999,
-  },
-  clearCatPill: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  newDeskBtn: {
-    borderRadius: 999,
-    justifyContent: 'center',
-  },
-  newDeskBtnInner: {
-    height: 40,
-    paddingHorizontal: 6,
-  },
-  body: {
-    flex: 1,
-  },
-  gridRow: {
-    gap: 14,
-  },
-  gridContent: {
-    gap: 14,
-    paddingBottom: 32,
-  },
-  listContent: {
-    paddingBottom: 32,
-  },
-  dialogContent: {
-    gap: 12,
-  },
-  dialogActions: {
-    paddingHorizontal: 20,
-    paddingBottom: 16,
-    gap: 8,
-  },
-  nameEmojiRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  emojiInput: {
-    width: 72,
-  },
-  emojiStrip: {
-    gap: 6,
-  },
+  phoneRight: { flexDirection: 'row', alignItems: 'center' },
+  avatarTouch: { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  mainInner: { flex: 1, width: '100%', maxWidth: 1200, alignSelf: 'center' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 },
+  catsRow: { flexDirection: 'row', alignItems: 'center' },
+  listArea: { flex: 1, minHeight: 0 },
+  fabWrap: { position: 'absolute', zIndex: 20 },
   emojiChip: {
     width: 38,
     height: 38,
-    borderRadius: 12,
     borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  catChipsWrap: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 6,
-  },
-  inlineCatRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
   },
 });
