@@ -1,0 +1,44 @@
+# Environments & secrets
+.env
+.env.local
+.env.*.local
+*firebase-adminsdk*.json
+*firebase-service-account*.json
+service-account*.json
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Local storage & backups
+backend/local_storage/
+temp/
+*.dump
+*.archive
+
+# Node / Expo / Android build artifacts
+node_modules/
+mobile/.expo/
+mobile/dist/
+mobile/dist_*/
+mobile/web-build/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/.cxx/
+mobile/android/.gradle/
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+*.apk
+*.aab
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

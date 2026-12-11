@@ -1,0 +1,37 @@
+# Vortex Local Development Stack (Atlas Local + optional Redis)
+# Memory-limited for a 16 GB RAM Windows 11 laptop.
+
+services:
+  mongodb:
+    image: mongodb/mongodb-atlas-local:latest
+    container_name: vortex-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - vortex_mongo_data:/data/db
+      - vortex_mongo_config:/data/configdb
+    deploy:
+      resources:
+        limits:
+          memory: 3g
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: vortex-redis
+    profiles:
+      - redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - vortex_redis_data:/data
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+    restart: unless-stopped
+
+volumes:
+  vortex_mongo_data:
+  vortex_mongo_config:
+  vortex_redis_data:

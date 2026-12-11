@@ -1,0 +1,61 @@
+# Render Blueprint deploying API and background worker from the same Docker image (section 14).
+services:
+  - type: web
+    name: vortex-api
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /health
+    envVars:
+      - key: EMBEDDED_WORKER
+        value: "false"
+      - key: VERIFY_MODELS_ON_STARTUP
+        value: "true"
+      - key: FILE_STORE
+        value: s3
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_MAIN
+        sync: false
+      - key: LLM_LIGHT
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_KEY
+        sync: false
+      - key: S3_SECRET
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_PATH
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+  - type: worker
+    name: vortex-worker
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    dockerCommand: python -m app.jobs.worker
+    envVars:
+      - key: FILE_STORE
+        value: s3
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: LLM_MAIN
+        sync: false
+      - key: LLM_LIGHT
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_KEY
+        sync: false
+      - key: S3_SECRET
+        sync: false
