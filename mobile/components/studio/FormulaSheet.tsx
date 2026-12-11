@@ -2,6 +2,8 @@ import { useMemo, useState } from 'react';
 import { Share, StyleSheet, View } from 'react-native';
 import { Button, Text } from 'react-native-paper';
 import { WebView } from 'react-native-webview';
+import type { ColorTokens } from '../../theme/tokens';
+import { useTokens } from '../../theme/useTokens';
 
 export interface FormulaSheetData {
   groups: Array<{
@@ -20,7 +22,7 @@ function escapeHtml(raw: string): string {
   return raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function buildKatexHtml(data: FormulaSheetData): string {
+function buildKatexHtml(data: FormulaSheetData, t: ColorTokens): string {
   const sections = (data.groups || [])
     .map((g) => {
       const cards = (g.formulas || [])
@@ -50,12 +52,12 @@ function buildKatexHtml(data: FormulaSheetData): string {
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
   <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 0; padding: 8px; color: #111; }
-    .card { border: 1px solid #ddd; border-radius: 8px; padding: 10px; margin-bottom: 10px; }
-    .name { font-weight: 700; margin-bottom: 6px; }
-    .math { background: #f6f6f9; padding: 8px; border-radius: 6px; overflow-x: auto; }
+    body { font-family: system-ui, sans-serif; margin: 0; padding: 8px; color: ${t.text}; background: ${t.background}; }
+    .card { border: 1px solid ${t.border}; border-radius: 12px; padding: 12px; margin-bottom: 10px; background: ${t.surface}; }
+    .name { font-weight: 600; margin-bottom: 6px; }
+    .math { background: ${t.surface2}; padding: 8px; border-radius: 8px; overflow-x: auto; }
     ul { padding-left: 18px; margin: 6px 0; }
-    p { margin: 4px 0; font-size: 13px; }
+    p { margin: 4px 0; font-size: 13px; color: ${t.textMuted}; }
   </style>
 </head>
 <body>
@@ -80,8 +82,9 @@ function buildKatexHtml(data: FormulaSheetData): string {
  * with KaTeX + auto-height postMessage (section 11 guardrail).
  */
 export function FormulaSheet({ data }: { data: FormulaSheetData }) {
+  const { tokens } = useTokens();
   const [height, setHeight] = useState(280);
-  const html = useMemo(() => buildKatexHtml(data), [data]);
+  const html = useMemo(() => buildKatexHtml(data, tokens), [data, tokens]);
 
   async function handleExport() {
     const text = data.groups

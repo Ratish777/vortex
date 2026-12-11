@@ -142,7 +142,7 @@ export function SettingsPopup({ visible, onDismiss }: SettingsPopupProps) {
         ]}
       >
         <View style={[styles.avatar, { backgroundColor: palette.accentIndigo }]}>
-          <Text variant="labelLarge" style={styles.avatarText}>
+          <Text variant="labelLarge" style={[styles.avatarText, { color: palette.onPrimary }]}>
             {(user?.name?.[0] || user?.email?.[0] || 'V').toUpperCase()}
           </Text>
         </View>
@@ -222,7 +222,7 @@ export function SettingsPopup({ visible, onDismiss }: SettingsPopupProps) {
                   <Text
                     variant="labelSmall"
                     style={{
-                      color: active ? '#FFFFFF' : palette.textPrimary,
+                      color: active ? palette.onPrimary : palette.textPrimary,
                       fontWeight: active ? '700' : '500',
                     }}
                   >
@@ -306,7 +306,7 @@ export function SettingsPopup({ visible, onDismiss }: SettingsPopupProps) {
                   <Text
                     variant="labelSmall"
                     style={{
-                      color: active ? '#FFFFFF' : palette.textPrimary,
+                      color: active ? palette.onPrimary : palette.textPrimary,
                       fontWeight: active ? '700' : '500',
                     }}
                   >
@@ -448,7 +448,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#FFFFFF',
     fontWeight: '700',
   },
   userInfo: {

@@ -79,7 +79,7 @@ export default function SignUpScreen() {
                 loading={loading}
                 disabled={loading || !email || password.length < 6}
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={styles.pillBtn}
                 contentStyle={styles.btnHeight}
               >

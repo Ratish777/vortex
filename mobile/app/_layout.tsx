@@ -1,18 +1,32 @@
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  useFonts,
+} from '@expo-google-fonts/inter';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Slot, useRouter, useSegments } from 'expo-router';
 import { useEffect, useRef } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 import { PaperProvider } from 'react-native-paper';
+import { ToastProvider } from '../components/ui/Toast';
 import { verifyAuth } from '../lib/api';
 import { onAuthChange } from '../lib/auth';
 import { cache } from '../lib/cache';
 import { THEME_CACHE_KEY, upsertRecentAccount } from '../lib/recentAccounts';
-import { darkTheme, lightTheme } from '../lib/theme';
+import { buildPaperTheme, getColorTokens, type AccentPresetId } from '../theme/tokens';
 import { useAppStore, type ThemeMode } from '../stores/useAppStore';
 
 const queryClient = new QueryClient();
 
-function WebScrollbarStyle({ isDark }: { isDark: boolean }) {
+function WebScrollbarStyle({
+  isDark,
+  accentPreset,
+}: {
+  isDark: boolean;
+  accentPreset: AccentPresetId;
+}) {
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof document === 'undefined') return;
     const id = 'vortex-scrollbar-theme';
@@ -22,16 +36,16 @@ function WebScrollbarStyle({ isDark }: { isDark: boolean }) {
       el.id = id;
       document.head.appendChild(el);
     }
-    const thumb = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.22)';
-    const thumbHover = isDark ? 'rgba(255,255,255,0.32)' : 'rgba(15,23,42,0.38)';
+    const t = getColorTokens(isDark, accentPreset);
     el.textContent = `
-      * { scrollbar-width: thin; scrollbar-color: ${thumb} transparent; }
+      * { scrollbar-width: thin; scrollbar-color: ${t.border} transparent; }
       ::-webkit-scrollbar { width: 7px; height: 7px; }
       ::-webkit-scrollbar-track { background: transparent; }
-      ::-webkit-scrollbar-thumb { background: ${thumb}; border-radius: 999px; }
-      ::-webkit-scrollbar-thumb:hover { background: ${thumbHover}; }
+      ::-webkit-scrollbar-thumb { background: ${t.border}; border-radius: 999px; }
+      ::-webkit-scrollbar-thumb:hover { background: ${t.textMuted}; }
+      *:focus-visible { outline: 2px solid ${t.primary}; outline-offset: 2px; }
     `;
-  }, [isDark]);
+  }, [accentPreset, isDark]);
   return null;
 }
 
@@ -107,15 +121,24 @@ function AuthGate() {
 export default function RootLayout() {
   const systemScheme = useColorScheme();
   const themeMode = useAppStore((s) => s.themeMode);
+  const accentPreset = useAppStore((s) => s.accentPreset);
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+  });
   const resolved = themeMode === 'system' ? systemScheme : themeMode;
   const isDark = resolved === 'dark';
-  const theme = isDark ? darkTheme : lightTheme;
+  const theme = buildPaperTheme(isDark, accentPreset, fontsLoaded);
 
   return (
     <QueryClientProvider client={queryClient}>
       <PaperProvider theme={theme}>
-        <WebScrollbarStyle isDark={isDark} />
-        <AuthGate />
+        <ToastProvider>
+          <WebScrollbarStyle isDark={isDark} accentPreset={accentPreset} />
+          <AuthGate />
+        </ToastProvider>
       </PaperProvider>
     </QueryClientProvider>
   );

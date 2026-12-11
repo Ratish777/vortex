@@ -26,7 +26,7 @@ export function StatusChip({ label, compact = true }: { label: string; compact?:
   ) {
     bg = palette.glassIndigo;
     border = palette.glassBorderIndigo;
-    fg = palette.isDark ? '#C4B5FD' : palette.accentIndigo;
+    fg = palette.accentIndigo;
   }
 
   return (

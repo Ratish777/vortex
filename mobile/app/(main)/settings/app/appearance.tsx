@@ -8,6 +8,7 @@ import { cache } from '../../../../lib/cache';
 import { THEME_CACHE_KEY } from '../../../../lib/recentAccounts';
 import { getVortexPalette } from '../../../../lib/theme';
 import { useAppStore, type ThemeMode } from '../../../../stores/useAppStore';
+import { DARK_TOKENS, LIGHT_TOKENS } from '../../../../theme/tokens';
 
 const THEME_OPTIONS: Array<{
   mode: ThemeMode;
@@ -21,24 +22,24 @@ const THEME_OPTIONS: Array<{
     mode: 'system',
     title: 'System Default',
     desc: 'Automatically switches between Light and Dark themes to match your device.',
-    swatchBg: '#1e293b',
-    swatchAccent: '#8b5cf6',
+    swatchBg: DARK_TOKENS.surface2,
+    swatchAccent: DARK_TOKENS.accent,
     icon: 'cellphone-cog',
   },
   {
     mode: 'light',
-    title: 'Pearl Slate (Light)',
-    desc: 'Crisp bright surface cards with indigo and violet accents.',
-    swatchBg: '#F8FAFC',
-    swatchAccent: '#6366f1',
+    title: 'Light',
+    desc: 'Bright clean surfaces with crisp borders and Vortex indigo accents.',
+    swatchBg: LIGHT_TOKENS.background,
+    swatchAccent: LIGHT_TOKENS.primary,
     icon: 'white-balance-sunny',
   },
   {
     mode: 'dark',
-    title: 'Midnight Slate (Dark)',
-    desc: 'Deep slate background (#0f172a) with elevated cards (#1e293b) and indigo accents.',
-    swatchBg: '#0f172a',
-    swatchAccent: '#6366f1',
+    title: 'Dark',
+    desc: 'Deep midnight slate surfaces with soft borders and indigo accents.',
+    swatchBg: DARK_TOKENS.background,
+    swatchAccent: DARK_TOKENS.primary,
     icon: 'weather-night',
   },
 ];

@@ -407,7 +407,7 @@ export function ChatPanel({ deskId }: { deskId: string }) {
           loading={isStreaming}
           disabled={isStreaming || !input.trim()}
           buttonColor={palette.accentIndigo}
-          textColor="#FFFFFF"
+          textColor={palette.onPrimary}
           style={styles.askBtn}
           contentStyle={styles.askBtnInner}
         >

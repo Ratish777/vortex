@@ -109,7 +109,7 @@ export default function AccountsScreen() {
           mode="contained"
           icon="account-plus-outline"
           buttonColor={palette.accentIndigo}
-          textColor="#FFFFFF"
+          textColor={palette.onPrimary}
           style={styles.pillBtn}
           onPress={addNewAccount}
         >

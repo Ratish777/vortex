@@ -119,8 +119,8 @@ export function CitationReaderDialog({
   });
 
   const totalPages = pageData?.total_pages ?? Math.max(1, pageNum);
-  const highlightBg = palette.isDark ? 'rgba(138, 180, 248, 0.24)' : '#D3E3FD';
-  const highlightColor = palette.isDark ? '#E8F0FE' : '#062E6F';
+  const highlightBg = palette.glassIndigo;
+  const highlightColor = palette.textPrimary;
 
   return (
     <Portal>

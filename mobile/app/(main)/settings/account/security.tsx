@@ -110,7 +110,7 @@ export default function SecurityScreen() {
               compact
               icon="email-fast-outline"
               buttonColor={palette.accentIndigo}
-              textColor="#FFFFFF"
+              textColor={palette.onPrimary}
               style={styles.pillBtn}
               loading={verifyBusy}
               disabled={verifyBusy}

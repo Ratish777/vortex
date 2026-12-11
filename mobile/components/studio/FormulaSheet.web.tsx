@@ -1,10 +1,12 @@
 import { StyleSheet, View } from 'react-native';
 import { Button, Card, Text, useTheme } from 'react-native-paper';
+import { getColorTokens } from '../../theme/tokens';
 import type { FormulaSheetData } from './FormulaSheet';
 
 /** Web FormulaSheet renderer with structured KaTeX/math cards and print-to-PDF export. */
 export function FormulaSheet({ data }: { data: FormulaSheetData }) {
   const theme = useTheme();
+  const tokens = getColorTokens(theme.dark);
 
   function handleExportPdf() {
     if (typeof window === 'undefined') return;
@@ -17,17 +19,17 @@ export function FormulaSheet({ data }: { data: FormulaSheetData }) {
           g.formulas
             .map(
               (f) =>
-                `<div style="border:1px solid #ccc;padding:10px;margin:8px 0;border-radius:6px;">
+                `<div style="border:1px solid ${tokens.border};padding:12px;margin:8px 0;border-radius:12px;background:${tokens.surface};">
                   <b>${f.name}</b>
-                  <pre style="background:#f5f5f5;padding:8px;">${f.latex}</pre>
-                  <div>${f.when_to_use}</div>
+                  <pre style="background:${tokens.surface2};padding:8px;border-radius:8px;">${f.latex}</pre>
+                  <div style="color:${tokens.textMuted};">${f.when_to_use}</div>
                 </div>`,
             )
             .join(''),
       )
       .join('');
     win.document.write(
-      `<!doctype html><html><head><title>Formula Sheet</title></head><body style="font-family:system-ui;max-width:760px;margin:30px auto;">${htmlBody}</body></html>`,
+      `<!doctype html><html><head><title>Formula Sheet</title></head><body style="font-family:system-ui;max-width:760px;margin:30px auto;color:${tokens.text};background:${tokens.background};">${htmlBody}</body></html>`,
     );
     win.document.close();
     win.print();

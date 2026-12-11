@@ -240,7 +240,7 @@ export default function DeskScreen() {
               <Button
                 mode="contained"
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={{ borderRadius: 999 }}
                 loading={updateDeskMut.isPending}
                 disabled={!draftTitle.trim() || updateDeskMut.isPending}

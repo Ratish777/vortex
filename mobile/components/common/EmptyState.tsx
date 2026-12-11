@@ -27,7 +27,7 @@ export function EmptyState({ title, description, actionLabel, onAction }: EmptyS
           onPress={onAction}
           style={styles.btn}
           buttonColor={palette.accentIndigo}
-          textColor="#FFFFFF"
+          textColor={palette.onPrimary}
         >
           {actionLabel}
         </Button>

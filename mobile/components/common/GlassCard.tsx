@@ -60,7 +60,7 @@ export function GlassCard({
     backgroundColor = palette.dangerGlass;
     borderColor = palette.danger;
   } else if (tint === 'dashed') {
-    backgroundColor = palette.isDark ? 'rgba(255,255,255,0.03)' : '#F8FAFD';
+    backgroundColor = palette.glassTeal;
     borderColor = palette.glassBorder;
     borderStyle = 'dashed';
   }

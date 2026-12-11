@@ -54,7 +54,7 @@ export default function ProfileScreen() {
                   { backgroundColor: palette.accentIndigo, borderColor: palette.glassBorderIndigo },
                 ]}
               >
-                <Text variant="titleLarge" style={styles.avatarText}>
+                <Text variant="titleLarge" style={[styles.avatarText, { color: palette.onPrimary }]}>
                   {initials}
                 </Text>
               </View>
@@ -90,7 +90,7 @@ export default function ProfileScreen() {
                 mode="contained"
                 icon="account-edit-outline"
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={styles.pillBtn}
                 onPress={() => router.push('/(main)/settings/account/details')}
               >
@@ -127,7 +127,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#FFFFFF',
     fontWeight: '800',
   },
   info: {

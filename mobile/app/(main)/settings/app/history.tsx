@@ -175,7 +175,7 @@ export default function HistoryDataScreen() {
         <Button
           mode="contained"
           buttonColor={palette.danger}
-          textColor="#FFFFFF"
+          textColor={palette.onPrimary}
           icon="delete-forever-outline"
           style={styles.pillBtn}
           onPress={() => setConfirmDeleteAll(true)}

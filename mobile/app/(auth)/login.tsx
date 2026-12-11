@@ -157,7 +157,7 @@ export default function LoginScreen() {
                 loading={loading}
                 disabled={loading || !email || !password}
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={styles.pillBtn}
                 contentStyle={styles.btnHeight}
               >
@@ -215,7 +215,7 @@ export default function LoginScreen() {
             <Button
               mode="contained"
               buttonColor={palette.accentIndigo}
-              textColor="#FFFFFF"
+              textColor={palette.onPrimary}
               loading={resetBusy}
               disabled={resetBusy || !resetEmail.trim()}
               onPress={handleSendReset}

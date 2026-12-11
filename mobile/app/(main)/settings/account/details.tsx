@@ -139,7 +139,7 @@ export default function AccountDetailsScreen() {
               loading={mut.isPending}
               disabled={mut.isPending || !name.trim()}
               buttonColor={palette.accentIndigo}
-              textColor="#FFFFFF"
+              textColor={palette.onPrimary}
               style={styles.saveBtn}
               contentStyle={styles.saveBtnInner}
               onPress={() => mut.mutate()}

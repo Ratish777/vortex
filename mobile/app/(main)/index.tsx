@@ -370,7 +370,7 @@ export default function DashboardScreen() {
                 pressed && { opacity: 0.85 },
               ]}
             >
-              <Text variant="labelLarge" style={styles.avatarText}>
+              <Text variant="labelLarge" style={[styles.avatarText, { color: palette.onPrimary }]}>
                 {avatarInitial}
               </Text>
             </Pressable>
@@ -441,7 +441,7 @@ export default function DashboardScreen() {
             icon="plus"
             onPress={openNewDeskModal}
             buttonColor={palette.accentIndigo}
-            textColor="#FFFFFF"
+            textColor={palette.onPrimary}
             style={styles.newDeskBtn}
             contentStyle={styles.newDeskBtnInner}
           >
@@ -623,7 +623,7 @@ export default function DashboardScreen() {
               <Button
                 mode="contained"
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={{ borderRadius: 999 }}
                 loading={createDesk.isPending || updateDeskMut.isPending}
                 disabled={!title.trim() || createDesk.isPending || updateDeskMut.isPending}
@@ -656,7 +656,7 @@ export default function DashboardScreen() {
               <Button
                 mode="contained"
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={{ borderRadius: 999 }}
                 disabled={!newCategoryName.trim()}
                 onPress={handleAddCategoryStandalone}
@@ -685,7 +685,7 @@ export default function DashboardScreen() {
               <Button
                 mode="contained"
                 buttonColor={palette.accentIndigo}
-                textColor="#FFFFFF"
+                textColor={palette.onPrimary}
                 style={{ borderRadius: 999 }}
                 onPress={() => acceptPrivacy(false)}
               >
@@ -781,7 +781,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   avatarText: {
-    color: '#FFFFFF',
     fontWeight: '700',
   },
   narrowFilterWrap: {
