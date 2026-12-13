@@ -28,15 +28,18 @@ jobs:
           npm ci --legacy-peer-deps
           npx expo export --platform web --output-dir dist-qa
       - name: Setup Chrome & ChromeDriver
+        id: setup-chrome
         uses: browser-actions/setup-chrome@v1
         with:
           install-chromedriver: true
       - name: Install Selenium WebDriver & run 250 web tests
+        env:
+          CHROME_PATH: ${{ steps.setup-chrome.outputs.chrome-path }}
+          CHROMEDRIVER_PATH: ${{ steps.setup-chrome.outputs.chromedriver-path }}
         run: |
           npm install --prefix /tmp/sel --no-save selenium-webdriver
           export NODE_PATH=/tmp/sel/node_modules
-          export CHROMEDRIVER_PATH=$(which chromedriver || true)
-          echo "Chrome: $(which google-chrome || which chrome || true) | Chromedriver: $CHROMEDRIVER_PATH"
+          echo "Chrome: $CHROME_PATH | Chromedriver: $CHROMEDRIVER_PATH"
           WEB_DIST_DIR=mobile/dist-qa node scripts/qa/run_selenium_web.mjs
       - uses: actions/upload-artifact@v4
         if: always()

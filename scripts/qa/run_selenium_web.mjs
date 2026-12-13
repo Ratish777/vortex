@@ -52,6 +52,9 @@ const options = new chrome.Options().addArguments(
   '--disable-gpu',
   '--window-size=1280,800',
 );
+if (process.env.CHROME_PATH) {
+  options.setChromeBinaryPath(process.env.CHROME_PATH);
+}
 const builder = new Builder().forBrowser('chrome').setChromeOptions(options);
 if (process.env.CHROMEDRIVER_PATH) {
   builder.setChromeService(new chrome.ServiceBuilder(process.env.CHROMEDRIVER_PATH));
