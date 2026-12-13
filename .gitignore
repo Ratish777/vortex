@@ -18,6 +18,7 @@ venv/
 
 # Local storage & backups
 backend/local_storage/
+qa-reports/
 temp/
 *.dump
 *.archive
