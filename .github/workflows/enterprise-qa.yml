@@ -19,6 +19,11 @@ jobs:
           node-version: '22'
       - name: Export Expo Web bundle
         working-directory: mobile
+        env:
+          EXPO_PUBLIC_API_URL: http://localhost:8000
+          EXPO_PUBLIC_FIREBASE_API_KEY: test-ci-firebase-key
+          EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: vortex-ci.firebaseapp.com
+          EXPO_PUBLIC_FIREBASE_PROJECT_ID: vortex-ci
         run: |
           npm ci --legacy-peer-deps
           npx expo export --platform web --output-dir dist-qa

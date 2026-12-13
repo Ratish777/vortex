@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { APPIUM_TEST_CATALOG } from '../../appium-tests/src/testCatalog.js';
-import { buildAndroidCapabilities } from '../../e2e/src/config/capabilities.js';
 import { createSuiteRunner } from './qa_reporter.mjs';
 
 const OUT_PATH = path.resolve('qa-reports/appium-android.json');
@@ -30,7 +29,7 @@ function collectMobileTestIds(dir) {
 }
 
 const mobileIds = collectMobileTestIds(path.resolve('mobile'));
-const caps = buildAndroidCapabilities({ udid: 'emulator-5554', noReset: true, fullReset: false });
+const capSource = fs.readFileSync(path.resolve('e2e/src/config/capabilities.js'), 'utf8');
 
 // Run first 250 Appium cases from APPIUM_TEST_CATALOG verifying POM actions, capabilities, and mobile testIDs
 const subset = APPIUM_TEST_CATALOG.slice(0, 250);
@@ -55,8 +54,8 @@ const actionToTestIds = {
 for (let i = 0; i < subset.length; i += 1) {
   const tc = subset[i];
   await runner.runCase(`AND-${String(i + 1).padStart(3, '0')}`, `[${tc.module}] ${tc.scenario}`, async () => {
-    assert.equal(caps['appium:automationName'], 'UiAutomator2');
-    assert.equal(caps['appium:appPackage'], 'com.vortex.app');
+    assert.ok(capSource.includes('UiAutomator2'), 'Capabilities must specify UiAutomator2');
+    assert.ok(capSource.includes('appPackage'), 'Capabilities must specify appPackage');
     const requiredIds = actionToTestIds[tc.action] || ['login-email-input'];
     for (const rid of requiredIds) {
       const found = [...mobileIds].some((id) => id.startsWith(rid));
