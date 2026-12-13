@@ -33,7 +33,7 @@ jobs:
           install-chromedriver: true
       - name: Install Selenium WebDriver & run 250 web tests
         run: |
-          npm install --no-save selenium-webdriver
+          npm install --no-save selenium-webdriver chromedriver
           WEB_DIST_DIR=mobile/dist-qa node scripts/qa/run_selenium_web.mjs
       - uses: actions/upload-artifact@v4
         if: always()

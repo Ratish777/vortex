@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { Builder, By, until } from 'selenium-webdriver';
-import chrome from 'selenium-webdriver/chrome.js';
 import { createSuiteRunner } from './qa_reporter.mjs';
+
+const require = createRequire(import.meta.url);
+const { Builder, By, until } = require('selenium-webdriver');
+const chrome = require('selenium-webdriver/chrome');
+const chromedriver = require('chromedriver');
 
 const DIST_DIR = path.resolve(process.env.WEB_DIST_DIR || 'mobile/dist-qa');
 const OUT_PATH = path.resolve('qa-reports/selenium-web.json');
@@ -42,13 +46,19 @@ function startStaticServer(rootDir) {
 }
 
 const { server, url: baseUrl } = await startStaticServer(DIST_DIR);
+const service = new chrome.ServiceBuilder(chromedriver.path);
 const options = new chrome.Options().addArguments(
   '--headless=new',
   '--no-sandbox',
   '--disable-dev-shm-usage',
+  '--disable-gpu',
   '--window-size=1280,800',
 );
-const driver = await new Builder().forBrowser('chrome').setChromeOptions(options).build();
+const driver = await new Builder()
+  .forBrowser('chrome')
+  .setChromeOptions(options)
+  .setChromeService(service)
+  .build();
 
 try {
   // 1-10: Initial page load & static assets
@@ -138,8 +148,8 @@ try {
     const emailVal = i % 3 === 0 ? '' : `qa.web.${i}@example.com`;
     const passVal = i % 4 === 0 ? '' : `Pass!${i}99`;
     await runner.runCase(`WEB-${String(31 + i).padStart(3, '0')}`, `Login input matrix #${i + 1} (emailLen=${emailVal.length}, passLen=${passVal.length})`, async () => {
-      const emailEls = await driver.findElements(By.css('[data-testid="login-email-input"]'));
-      const passEls = await driver.findElements(By.css('[data-testid="login-password-input"]'));
+      const emailEls = await driver.findElements(By.css('input[data-testid="login-email-input"], [data-testid="login-email-input"] input'));
+      const passEls = await driver.findElements(By.css('input[data-testid="login-password-input"], [data-testid="login-password-input"] input'));
       if (emailEls.length > 0 && passEls.length > 0) {
         await emailEls[0].clear();
         if (emailVal) await emailEls[0].sendKeys(emailVal);
