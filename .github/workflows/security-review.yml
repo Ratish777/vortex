@@ -60,15 +60,19 @@ jobs:
           python scripts/security/discover_and_sast.py --repo . --out "Vulnerability Test Results/raw-scan.json"
 
       - name: Run Live Non-Destructive DAST (when BACKEND_URL secret is configured)
-        if: ${{ secrets.BACKEND_URL != '' }}
         env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
           FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
           TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
           TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
           TEST_USER_B_EMAIL: ${{ secrets.TEST_USER_B_EMAIL }}
           TEST_USER_B_PASSWORD: ${{ secrets.TEST_USER_B_PASSWORD }}
         run: |
-          python scripts/security/dast_check.py --base-url "${{ secrets.BACKEND_URL }}" --out "Vulnerability Test Results/dast-results.json"
+          if [ -n "$BACKEND_URL" ]; then
+            python scripts/security/dast_check.py --base-url "$BACKEND_URL" --out "Vulnerability Test Results/dast-results.json"
+          else
+            echo "BACKEND_URL secret not set; skipping live DAST."
+          fi
 
       - name: Generate Security Reports & Excel Workbooks
         run: |
