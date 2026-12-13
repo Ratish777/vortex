@@ -8,7 +8,6 @@ import { createSuiteRunner } from './qa_reporter.mjs';
 const require = createRequire(import.meta.url);
 const { Builder, By, Key, until } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
-const chromedriver = require('chromedriver');
 
 const DIST_DIR = path.resolve(process.env.WEB_DIST_DIR || 'mobile/dist-qa');
 const OUT_PATH = path.resolve('qa-reports/selenium-web.json');
@@ -46,7 +45,6 @@ function startStaticServer(rootDir) {
 }
 
 const { server, url: baseUrl } = await startStaticServer(DIST_DIR);
-const service = new chrome.ServiceBuilder(chromedriver.path);
 const options = new chrome.Options().addArguments(
   '--headless=new',
   '--no-sandbox',
@@ -54,11 +52,11 @@ const options = new chrome.Options().addArguments(
   '--disable-gpu',
   '--window-size=1280,800',
 );
-const driver = await new Builder()
-  .forBrowser('chrome')
-  .setChromeOptions(options)
-  .setChromeService(service)
-  .build();
+const builder = new Builder().forBrowser('chrome').setChromeOptions(options);
+if (process.env.CHROMEDRIVER_PATH) {
+  builder.setChromeService(new chrome.ServiceBuilder(process.env.CHROMEDRIVER_PATH));
+}
+const driver = await builder.build();
 
 try {
   // 1-10: Initial page load & static assets
