@@ -1,0 +1,97 @@
+name: Security Review & DevSecOps
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  security-assessment:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install backend & report dependencies
+        run: |
+          python -m pip install -r backend/requirements.txt pip-audit
+          npm --prefix e2e ci
+
+      - name: Run Gitleaks secret scan
+        uses: gitleaks/gitleaks-action@v2
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run Semgrep SAST scan
+        uses: returntocorp/semgrep-action@v1
+        continue-on-error: true
+        with:
+          config: p/python p/owasp-top-ten
+
+      - name: Run Trivy filesystem vulnerability scan
+        uses: aquasecurity/trivy-action@0.28.0
+        continue-on-error: true
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          severity: 'CRITICAL,HIGH,MEDIUM'
+
+      - name: Run Discovery, SAST, and OSV Dependency Scan
+        run: |
+          python scripts/security/discover_and_sast.py --repo . --out "Vulnerability Test Results/raw-scan.json"
+
+      - name: Run Live Non-Destructive DAST (when BACKEND_URL secret is configured)
+        if: ${{ secrets.BACKEND_URL != '' }}
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
+          TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
+          TEST_USER_B_EMAIL: ${{ secrets.TEST_USER_B_EMAIL }}
+          TEST_USER_B_PASSWORD: ${{ secrets.TEST_USER_B_PASSWORD }}
+        run: |
+          python scripts/security/dast_check.py --base-url "${{ secrets.BACKEND_URL }}" --out "Vulnerability Test Results/dast-results.json"
+
+      - name: Generate Security Reports & Excel Workbooks
+        run: |
+          node scripts/security/generate_reports.mjs
+
+      - name: Publish GitHub Action Summary
+        run: |
+          cat "Vulnerability Test Results/executive-summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Security Assessment Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vulnerability-test-results
+          path: Vulnerability Test Results/
+
+      - name: Fail only on Critical vulnerabilities
+        run: |
+          python -c '
+          import json, sys
+          d = json.load(open("Vulnerability Test Results/raw-scan.json"))
+          crits = [h for h in d.get("sast_hits", []) if h.get("severity") == "Critical"]
+          if crits:
+              print("Critical vulnerabilities found:", crits)
+              sys.exit(1)
+          print("No Critical vulnerabilities found.")
+          '

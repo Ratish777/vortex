@@ -1,0 +1,11 @@
+{
+  "name": "vortex-appium-tests",
+  "version": "1.0.0",
+  "description": "Appium 2 frontend E2E test suite (310 test cases) with Excel Summary & Test Details report",
+  "type": "module",
+  "scripts": {
+    "test": "mocha \"test/**/*.spec.js\" --timeout 180000 --require src/excelSummaryReporter.js",
+    "test:smoke": "mocha \"test/**/*.spec.js\" --grep \"@smoke\" --timeout 180000 --require src/excelSummaryReporter.js",
+    "catalog:excel": "node src/exportCatalogExcel.js"
+  }
+}
