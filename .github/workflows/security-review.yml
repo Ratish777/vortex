@@ -30,20 +30,22 @@ jobs:
           cache: 'npm'
           cache-dependency-path: e2e/package-lock.json
 
-      - name: Install backend & security scan dependencies
+      - name: Install backend & report dependencies
         run: |
-          python -m pip install -r backend/requirements.txt pip-audit semgrep
+          python -m pip install -r backend/requirements.txt
           npm --prefix e2e ci
 
       - name: Run Semgrep SAST scan
         continue-on-error: true
         run: |
-          semgrep --config p/python --config p/owasp-top-ten --json --output "Vulnerability Test Results/semgrep.json" backend || true
+          python -m venv /tmp/sec-tools
+          /tmp/sec-tools/bin/pip install --quiet semgrep pip-audit
+          /tmp/sec-tools/bin/semgrep --config p/python --config p/owasp-top-ten --json --output "Vulnerability Test Results/semgrep.json" backend || true
 
       - name: Run pip-audit dependency scan
         continue-on-error: true
         run: |
-          pip-audit -r backend/requirements.txt -f json -o "Vulnerability Test Results/pip-audit.json" || true
+          /tmp/sec-tools/bin/pip-audit -r backend/requirements.txt -f json -o "Vulnerability Test Results/pip-audit.json" || true
 
       - name: Run Discovery, SAST, and OSV Dependency Scan
         run: |
