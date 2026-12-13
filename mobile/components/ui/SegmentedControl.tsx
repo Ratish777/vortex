@@ -13,6 +13,7 @@ export interface SegmentedControlProps<T extends string> {
   options: Array<SegmentedOption<T>>;
   value: T;
   onChange: (next: T) => void;
+  testID?: string;
   style?: ViewStyle;
 }
 
@@ -20,6 +21,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  testID,
   style,
 }: SegmentedControlProps<T>) {
   const { tokens, radius, reduceMotion } = useTokens();
@@ -30,6 +32,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <View
+      testID={testID}
       style={[
         styles.shell,
         {
@@ -48,6 +51,7 @@ export function SegmentedControl<T extends string>({
             onPress={() => onChange(opt.value)}
             accessibilityRole="button"
             accessibilityLabel={opt.label}
+            testID={testID ? `${testID}-${opt.value}` : undefined}
             accessibilityState={{ selected: active }}
             style={({ pressed }) => [
               styles.item,

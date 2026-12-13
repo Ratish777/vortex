@@ -11,6 +11,8 @@ export interface EmptyStateProps {
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   actionLabel?: string;
   onAction?: () => void;
+  testID?: string;
+  actionTestID?: string;
 }
 
 export function EmptyState({
@@ -19,11 +21,13 @@ export function EmptyState({
   icon = 'book-open-page-variant-outline',
   actionLabel,
   onAction,
+  testID,
+  actionTestID,
 }: EmptyStateProps) {
   const { tokens, radius, space } = useTokens();
 
   return (
-    <AppCard padding={space.xxl} contentStyle={[styles.container, { gap: space.md }]}>
+    <AppCard testID={testID} padding={space.xxl} contentStyle={[styles.container, { gap: space.md }]}>
       <View
         style={[
           styles.iconCircle,
@@ -39,7 +43,13 @@ export function EmptyState({
         {description}
       </AppText>
       {actionLabel && onAction ? (
-        <AppButton variant="filled" label={actionLabel} onPress={onAction} style={{ marginTop: space.xs }} />
+        <AppButton
+          variant="filled"
+          label={actionLabel}
+          testID={actionTestID}
+          onPress={onAction}
+          style={{ marginTop: space.xs }}
+        />
       ) : null}
     </AppCard>
   );

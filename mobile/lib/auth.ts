@@ -1,10 +1,12 @@
 import { getApp, getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import * as firebaseAuth from 'firebase/auth';
 import {
   createUserWithEmailAndPassword,
   deleteUser,
   EmailAuthProvider,
   getAuth,
   GoogleAuthProvider,
+  initializeAuth,
   linkWithCredential,
   linkWithPopup,
   onAuthStateChanged,
@@ -27,6 +29,7 @@ import {
   isSuccessResponse,
 } from '@react-native-google-signin/google-signin';
 import { Platform } from 'react-native';
+import { authStorage } from './authStorage';
 
 const GOOGLE_WEB_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID || '';
 
@@ -47,11 +50,35 @@ function getFirebaseApp(): FirebaseApp {
   return initializeApp(firebaseConfig);
 }
 
+let cachedAuth: Auth | null = null;
+
 export function getFirebaseAuth(): Auth | null {
   if (!isFirebaseConfigured()) {
     return null;
   }
-  return getAuth(getFirebaseApp());
+  if (cachedAuth) {
+    return cachedAuth;
+  }
+  const app = getFirebaseApp();
+  if (Platform.OS !== 'web' && authStorage) {
+    const getRnPersistence = (
+      firebaseAuth as unknown as {
+        getReactNativePersistence?: (storage: typeof authStorage) => unknown;
+      }
+    ).getReactNativePersistence;
+    if (typeof getRnPersistence === 'function') {
+      try {
+        cachedAuth = initializeAuth(app, {
+          persistence: getRnPersistence(authStorage) as never,
+        });
+        return cachedAuth;
+      } catch {
+        // Fall through to getAuth(app) if Auth was already initialized.
+      }
+    }
+  }
+  cachedAuth = getAuth(app);
+  return cachedAuth;
 }
 
 export function onAuthChange(cb: (user: User | null) => void): () => void {

@@ -72,6 +72,7 @@ export function AppSidebar({
           <AppButton
             variant="filled"
             icon="plus"
+            testID="sidebar-new-desk-btn"
             accessibilityLabel="New Desk"
             onPress={onNewDesk}
             style={{ width: 48, alignSelf: 'center', borderRadius: radius.pill }}
@@ -82,6 +83,7 @@ export function AppSidebar({
           variant="filled"
           icon="plus"
           label="New Desk"
+          testID="sidebar-new-desk-btn"
           onPress={onNewDesk}
           style={{ borderRadius: radius.pill }}
         />
@@ -108,6 +110,7 @@ export function AppSidebar({
 
         <Pressable
           onPress={() => onSelectArchived(false)}
+          testID="sidebar-all-desks"
           accessibilityRole="button"
           accessibilityLabel="All Desks"
           style={({ pressed }) => [
@@ -138,6 +141,7 @@ export function AppSidebar({
 
         <Pressable
           onPress={() => onSelectArchived(true)}
+          testID="sidebar-archived-desks"
           accessibilityRole="button"
           accessibilityLabel="Archived Desks"
           style={({ pressed }) => [
@@ -206,6 +210,7 @@ export function AppSidebar({
           renderAnchor={(open) => (
             <Pressable
               onPress={open}
+              testID="sidebar-account-menu"
               accessibilityRole="button"
               accessibilityLabel="Account menu"
               style={({ pressed }) => [
@@ -234,9 +239,9 @@ export function AppSidebar({
             </Pressable>
           )}
           items={[
-            { label: 'Settings', icon: 'cog-outline', onPress: onOpenSettings },
-            { label: 'Switch account', icon: 'account-switch-outline', onPress: onSwitchAccount },
-            { label: 'Sign out', icon: 'logout', danger: true, onPress: onSignOut },
+            { label: 'Settings', icon: 'cog-outline', testID: 'menu-settings', onPress: onOpenSettings },
+            { label: 'Switch account', icon: 'account-switch-outline', testID: 'menu-switch-account', onPress: onSwitchAccount },
+            { label: 'Sign out', icon: 'logout', danger: true, testID: 'menu-sign-out', onPress: onSignOut },
           ]}
         />
       </View>

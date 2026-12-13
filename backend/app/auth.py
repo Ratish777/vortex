@@ -60,7 +60,7 @@ async def get_current_user(
 
     try:
         _ensure_firebase_app()
-        decoded = firebase_auth.verify_id_token(creds.credentials)
+        decoded = firebase_auth.verify_id_token(creds.credentials, clock_skew_seconds=10)
     except HTTPException:
         raise
     except Exception as exc:

@@ -60,6 +60,7 @@ export interface ConfirmDialogProps {
   confirmWord?: string;
   danger?: boolean;
   loading?: boolean;
+  testIDPrefix?: string;
 }
 
 export function ConfirmDialog({
@@ -73,6 +74,7 @@ export function ConfirmDialog({
   confirmWord,
   danger = false,
   loading = false,
+  testIDPrefix,
 }: ConfirmDialogProps) {
   const { tokens, radius, space } = useTokens();
   const [typed, setTyped] = useState('');
@@ -90,10 +92,17 @@ export function ConfirmDialog({
       title={title}
       actions={
         <View style={[styles.actions, { gap: space.sm }]}>
-          <AppButton variant="text" label={cancelLabel} onPress={onDismiss} disabled={loading} />
+          <AppButton
+            variant="text"
+            label={cancelLabel}
+            testID={testIDPrefix ? `${testIDPrefix}-cancel` : undefined}
+            onPress={onDismiss}
+            disabled={loading}
+          />
           <AppButton
             variant="filled"
             label={confirmLabel}
+            testID={testIDPrefix ? `${testIDPrefix}-confirm` : undefined}
             danger={danger}
             loading={loading}
             disabled={loading || !wordMatch}
@@ -116,6 +125,8 @@ export function ConfirmDialog({
               value={typed}
               onChangeText={setTyped}
               placeholder={confirmWord}
+              accessibilityLabel={`Type ${confirmWord} to confirm`}
+              testID={testIDPrefix ? `${testIDPrefix}-input` : undefined}
               autoCapitalize="characters"
               outlineStyle={{ borderRadius: radius.md }}
             />

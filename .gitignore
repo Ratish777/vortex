@@ -6,6 +6,8 @@
 *firebase-adminsdk*.json
 *firebase-service-account*.json
 service-account*.json
+google-services.json
+**/google-services.json
 
 # Python
 __pycache__/

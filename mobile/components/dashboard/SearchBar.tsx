@@ -17,6 +17,7 @@ interface SearchBarProps {
   onChangeText: (text: string) => void;
   placeholder?: string;
   inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
+  testID?: string;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -28,6 +29,7 @@ export function SearchBar({
   onChangeText,
   placeholder = 'Search Desks...',
   inputRef,
+  testID = 'dashboard-search-input',
   style,
 }: SearchBarProps) {
   const { tokens, radius, space, fonts, scaleType } = useTokens();
@@ -54,6 +56,7 @@ export function SearchBar({
         placeholderTextColor={tokens.textMuted}
         value={value}
         onChangeText={onChangeText}
+        testID={testID}
         accessibilityLabel={placeholder}
         style={[
           styles.input,
@@ -71,6 +74,7 @@ export function SearchBar({
           onPress={() => onChangeText('')}
           accessibilityRole="button"
           accessibilityLabel="Clear search"
+          testID="dashboard-search-clear"
           hitSlop={8}
         >
           <MaterialCommunityIcons name="close-circle-outline" size={18} color={tokens.textMuted} />

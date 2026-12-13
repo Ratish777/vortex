@@ -131,6 +131,8 @@ export default function LoginScreen() {
                 keyboardType="email-address"
                 value={email}
                 onChangeText={setEmail}
+                testID="login-email-input"
+                accessibilityLabel="Email"
               />
               <TextInput
                 label="Password"
@@ -139,6 +141,8 @@ export default function LoginScreen() {
                 value={password}
                 onChangeText={setPassword}
                 onSubmitEditing={handleLogin}
+                testID="login-password-input"
+                accessibilityLabel="Password"
               />
 
               <View style={styles.forgotRow}>
@@ -151,12 +155,12 @@ export default function LoginScreen() {
               </View>
 
               {error ? (
-                <AppText variant="small" color="danger">
+                <AppText variant="small" color="danger" testID="login-error-text">
                   {error}
                 </AppText>
               ) : null}
               {resetNotice ? (
-                <AppText variant="small" color="primary">
+                <AppText variant="small" color="primary" testID="login-reset-notice">
                   {resetNotice}
                 </AppText>
               ) : null}
@@ -164,6 +168,7 @@ export default function LoginScreen() {
               <AppButton
                 variant="filled"
                 label="Sign In"
+                testID="login-submit-button"
                 loading={loading}
                 disabled={loading || !email || !password}
                 onPress={handleLogin}

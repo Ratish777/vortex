@@ -26,6 +26,7 @@ export function AppearanceSection() {
         <View style={styles.group}>
           <AppText variant="small" weight="600">Theme</AppText>
           <SegmentedControl
+            testID="settings-theme-control"
             value={settings.appearance}
             onChange={(v) => updateField({ appearance: v as 'system' | 'light' | 'dark' })}
             options={[
@@ -74,6 +75,7 @@ export function AppearanceSection() {
       <AppCard>
         <View style={styles.group}>
           <Select
+            testID="settings-font-size-select"
             label="Font Size"
             value={settings.font_size || 'medium'}
             onChange={(v) => updateField({ font_size: v as 'small' | 'medium' | 'large' | 'xlarge' })}
@@ -114,6 +116,7 @@ export function AppearanceSection() {
             ]}
           />
           <SegmentedControl
+            testID="settings-default-view-control"
             value={settings.default_view || 'tile'}
             onChange={(v) => updateField({ default_view: v as 'tile' | 'list' })}
             options={[
@@ -350,6 +353,7 @@ export function StudyPrefsSection() {
       <AppCard>
         <View style={styles.group}>
           <Select
+            testID="settings-default-chat-mode-select"
             label="Default Chat Mode"
             value={settings.default_chat_mode || 'normal'}
             onChange={(v) =>

@@ -14,6 +14,7 @@ export interface AppCardProps {
   onLongPress?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  testID?: string;
   style?: StyleProp<ViewStyle>;
   contentStyle?: StyleProp<ViewStyle>;
 }
@@ -28,6 +29,7 @@ export function AppCard({
   onLongPress,
   disabled = false,
   accessibilityLabel,
+  testID,
   style,
   contentStyle,
 }: AppCardProps) {
@@ -67,7 +69,11 @@ export function AppCard({
   const innerPad = padding ?? (isCompact ? space.md : space.lg);
 
   const box = (
-    <View style={[styles.surface, cardStyle, fullHeight && styles.fill, style]}>
+    <View
+      testID={!onPress && !onLongPress ? testID : undefined}
+      accessibilityLabel={!onPress && !onLongPress ? accessibilityLabel : undefined}
+      style={[styles.surface, cardStyle, fullHeight && styles.fill, style]}
+    >
       <View style={[{ padding: innerPad }, fullHeight && styles.fill, contentStyle]}>{children}</View>
     </View>
   );
@@ -92,6 +98,7 @@ export function AppCard({
       disabled={disabled}
       accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
       accessibilityLabel={accessibilityLabel}
+      testID={testID}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [

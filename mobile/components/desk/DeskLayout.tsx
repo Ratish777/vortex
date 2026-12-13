@@ -258,12 +258,14 @@ export function DeskLayout({
             <AppButton
               variant="icon"
               icon="file-document-multiple-outline"
+              testID="desk-drawer-open-sources"
               accessibilityLabel="Open Sources drawer"
               onPress={() => updatePrefs({ drawerCollapsed: false, drawerPane: 'sources' })}
             />
             <AppButton
               variant="icon"
               icon="auto-fix"
+              testID="desk-drawer-open-studio"
               accessibilityLabel="Open Studio drawer"
               onPress={() => updatePrefs({ drawerCollapsed: false, drawerPane: 'studio' })}
             />
@@ -282,6 +284,7 @@ export function DeskLayout({
           >
             <View style={[styles.collapseBar, { borderBottomColor: tokens.border }]}>
               <SegmentedControl
+                testID="desk-drawer-switcher"
                 value={prefs.drawerPane}
                 onChange={(val) => updatePrefs({ drawerPane: val as 'sources' | 'studio' })}
                 options={[
@@ -331,6 +334,7 @@ export function DeskLayout({
           return (
             <Pressable
               key={t.key}
+              testID={`desk-tab-${t.key}`}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               accessibilityLabel={`${t.label} tab`}

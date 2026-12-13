@@ -134,6 +134,7 @@ export function ChatComposer({
         value={value}
         onChangeText={onChangeText}
         onKeyPress={handleKeyPress}
+        testID="chat-input"
         accessibilityLabel="Chat message input"
         style={[
           styles.input,
@@ -177,6 +178,7 @@ export function ChatComposer({
             anchor={
               <Pressable
                 onPress={() => setModeMenuOpen(true)}
+                testID="chat-mode-pill"
                 accessibilityRole="button"
                 accessibilityLabel={`Study mode: ${activeMode.label}`}
                 style={({ pressed }) => [
@@ -202,6 +204,9 @@ export function ChatComposer({
               return (
                 <Pressable
                   key={m.id}
+                  testID={`chat-mode-option-${m.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={m.label}
                   onPress={() => {
                     setModeMenuOpen(false);
                     onChangeMode(m.id);
@@ -250,6 +255,7 @@ export function ChatComposer({
             <Tooltip label="Stop generating">
               <Pressable
                 onPress={onStop}
+                testID="chat-stop-button"
                 accessibilityRole="button"
                 accessibilityLabel="Stop generating"
                 style={({ pressed }) => [
@@ -269,6 +275,7 @@ export function ChatComposer({
               <Pressable
                 onPress={onSend}
                 disabled={!canSend}
+                testID="chat-send-button"
                 accessibilityRole="button"
                 accessibilityLabel="Send message"
                 style={({ pressed }) => [

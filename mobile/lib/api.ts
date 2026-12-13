@@ -410,28 +410,48 @@ export async function uploadSourceFile(
   const form = new FormData();
   if (file.webFile) {
     form.append('file', file.webFile, file.name);
-  } else {
-    form.append('file', {
-      uri: file.uri,
-      name: file.name,
-      type: mime,
-    } as unknown as Blob);
+    const headers = new Headers();
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
+    }
+    const response = await fetch(`${API_URL}/desks/${deskId}/sources/file`, {
+      method: 'POST',
+      headers,
+      body: form,
+    });
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw new Error(text || `Upload failed (${response.status})`);
+    }
+    return (await response.json()) as SourceUploadResponse;
   }
 
-  const headers = new Headers();
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
-  const response = await fetch(`${API_URL}/desks/${deskId}/sources/file`, {
-    method: 'POST',
-    headers,
-    body: form,
+  form.append('file', {
+    uri: file.uri,
+    name: file.name,
+    type: mime,
+  } as unknown as Blob);
+
+  return new Promise<SourceUploadResponse>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API_URL}/desks/${deskId}/sources/file`);
+    if (token) {
+      xhr.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(JSON.parse(xhr.responseText) as SourceUploadResponse);
+        } catch {
+          reject(new Error('Invalid upload response'));
+        }
+      } else {
+        reject(new Error(xhr.responseText || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error('Network error during file upload'));
+    xhr.send(form);
   });
-  if (!response.ok) {
-    const text = await response.text().catch(() => '');
-    throw new Error(text || `Upload failed (${response.status})`);
-  }
-  return (await response.json()) as SourceUploadResponse;
 }
 
 export function addSourceLink(deskId: string, url: string, name?: string): Promise<SourceUploadResponse> {

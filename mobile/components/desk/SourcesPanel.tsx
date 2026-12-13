@@ -77,6 +77,8 @@ export function SourceRowCard({
 
   return (
     <AppCard
+      testID={`source-row-${source.id}`}
+      accessibilityLabel={`Source ${source.name}`}
       style={[
         styles.sourceCard,
         !included && { opacity: 0.65 },
@@ -171,7 +173,7 @@ export function SourceRowCard({
             progress={statusInfo.progress}
           />
         ) : null}
-        <AppChip label={statusInfo.label} tone={statusInfo.tone} />
+        <AppChip label={statusInfo.label} tone={statusInfo.tone} testID={`source-status-chip-${source.id}`} />
         {job ? (
           <View style={styles.stageMiniRow}>
             {VISIBLE_STAGES.map((st) => {
@@ -183,6 +185,7 @@ export function SourceRowCard({
                 <AppChip
                   key={st}
                   label={st}
+                  testID={`source-stage-${source.id}-${st}`}
                   tone={failed ? 'danger' : running ? 'primary' : done ? 'success' : 'neutral'}
                 />
               );
@@ -402,6 +405,8 @@ export function SourcesPanel({ deskId }: { deskId: string }) {
                 compact
                 icon="plus"
                 label="Add"
+                testID="sources-add-button"
+                accessibilityLabel="Add source"
                 loading={uploadFile.isPending}
                 onPress={openMenu}
               />
@@ -410,16 +415,19 @@ export function SourcesPanel({ deskId }: { deskId: string }) {
               {
                 label: 'Upload File (PDF, DOCX, PPTX, TXT)',
                 icon: 'upload',
+                testID: 'sources-menu-upload-file',
                 onPress: handlePickFile,
               },
               {
                 label: 'Photo / Whiteboard Notes',
                 icon: 'camera-outline',
+                testID: 'sources-menu-upload-photo',
                 onPress: handlePickImage,
               },
               {
                 label: 'Web or YouTube Link',
                 icon: 'link-plus',
+                testID: 'sources-menu-add-link',
                 onPress: () => setLinkDialog(true),
               },
             ]}
@@ -499,6 +507,8 @@ export function SourcesPanel({ deskId }: { deskId: string }) {
           <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
         ) : !sources || sources.length === 0 ? (
           <EmptyState
+            testID="sources-empty-state"
+            actionTestID="sources-empty-upload-button"
             icon="file-upload-outline"
             title="No sources yet"
             description="Drop files here on web or click Add for PDF, DOCX, PPTX, TXT, MD, photos, or links."

@@ -1,0 +1,106 @@
+name: Vortex E2E Tests
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  api-and-android-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Start MongoDB Atlas Local via Docker Compose
+        run: docker compose up -d
+
+      - name: Install backend dependencies and start FastAPI backend
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          MONGODB_URI: mongodb://localhost:27017/?directConnection=true
+          FIREBASE_SERVICE_ACCOUNT_PATH: backend/firebase-service-account.json
+          FILE_STORE: local
+        run: |
+          echo "${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}" > backend/firebase-service-account.json
+          python -m pip install -r backend/requirements.txt
+          nohup uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port 8000 > backend.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:8000/health; then break; fi
+            sleep 2
+          done
+
+      - name: Install E2E dependencies and Appium UiAutomator2 driver
+        working-directory: e2e
+        run: |
+          npm ci
+          npx appium driver install uiautomator2@3
+
+      - name: Download standalone APK from APK_URL secret
+        env:
+          APK_URL: ${{ secrets.APK_URL }}
+        run: |
+          mkdir -p e2e/artifacts
+          curl -fL "$APK_URL" -o e2e/artifacts/vortex-preview.apk
+
+      - name: Run API tests (@api)
+        working-directory: e2e
+        env:
+          BACKEND_URL: http://localhost:8000
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          TEST_USER_A_EMAIL: ${{ secrets.TEST_USER_A_EMAIL }}
+          TEST_USER_A_PASSWORD: ${{ secrets.TEST_USER_A_PASSWORD }}
+          TEST_USER_B_EMAIL: ${{ secrets.TEST_USER_B_EMAIL }}
+          TEST_USER_B_PASSWORD: ${{ secrets.TEST_USER_B_PASSWORD }}
+        run: npm run test:api
+
+      - name: Run Smoke and UI tests on Android Emulator (@smoke, @ui)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb reverse tcp:8000 tcp:8000
+            cd e2e
+            nohup npx appium --port 4723 --relaxed-security > appium.log 2>&1 &
+            for i in $(seq 1 20); do
+              if curl -fsS http://127.0.0.1:4723/status; then break; fi
+              sleep 1
+            done
+            APK_PATH=./artifacts/vortex-preview.apk \
+            APP_PACKAGE=com.vortex.app \
+            BACKEND_URL=http://localhost:8000 \
+            FIREBASE_API_KEY="${{ secrets.FIREBASE_API_KEY }}" \
+            TEST_USER_A_EMAIL="${{ secrets.TEST_USER_A_EMAIL }}" \
+            TEST_USER_A_PASSWORD="${{ secrets.TEST_USER_A_PASSWORD }}" \
+            TEST_USER_B_EMAIL="${{ secrets.TEST_USER_B_EMAIL }}" \
+            TEST_USER_B_PASSWORD="${{ secrets.TEST_USER_B_PASSWORD }}" \
+            npm run test:ui
+
+      - name: Upload reports, screenshots, and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vortex-e2e-reports
+          path: |
+            e2e/reports/
+            e2e/appium.log
+            backend.log

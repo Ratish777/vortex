@@ -249,6 +249,17 @@ export default function DashboardScreen() {
     showToast('Desk deleted', 'success');
   }
 
+  async function handleChangeViewMode(mode: 'tile' | 'list') {
+    setViewMode(mode);
+    if (userId !== 'anon') {
+      try {
+        const cached = (await cache.get<Record<string, unknown>>(`${userId}:settings_cache`)) ?? {};
+        await cache.set(`${userId}:settings_cache`, { ...cached, default_view: mode });
+      } catch {}
+      updateSettings({ default_view: mode }).catch(() => {});
+    }
+  }
+
   async function handleSwitchAccount() {
     setPrefillEmail('');
     await cache.deleteByPrefix(`${userId}:`);
@@ -302,6 +313,7 @@ export default function DashboardScreen() {
                   <AppButton
                     variant="icon"
                     icon="magnify"
+                    testID="dashboard-search-toggle"
                     accessibilityLabel="Toggle search"
                     onPress={() => setPhoneSearchOpen((v) => !v)}
                   />
@@ -309,6 +321,7 @@ export default function DashboardScreen() {
                     renderAnchor={(open) => (
                       <Pressable
                         onPress={open}
+                        testID="dashboard-profile-menu"
                         accessibilityRole="button"
                         accessibilityLabel="Open profile menu"
                         style={styles.avatarTouch}
@@ -320,18 +333,21 @@ export default function DashboardScreen() {
                       {
                         label: showArchived ? 'All Desks' : 'Archived Desks',
                         icon: 'archive-outline',
+                        testID: 'menu-archived-desks',
                         onPress: () => setShowArchived((v) => !v),
                       },
-                      { label: 'Settings', icon: 'cog-outline', onPress: () => setSettingsOpen(true) },
+                      { label: 'Settings', icon: 'cog-outline', testID: 'menu-settings', onPress: () => setSettingsOpen(true) },
                       {
                         label: 'Switch account',
                         icon: 'account-switch-outline',
+                        testID: 'menu-switch-account',
                         onPress: handleSwitchAccount,
                       },
                       {
                         label: 'Sign out',
                         icon: 'logout',
                         danger: true,
+                        testID: 'menu-sign-out',
                         onPress: () => setSignOutOpen(true),
                       },
                     ]}
@@ -361,7 +377,7 @@ export default function DashboardScreen() {
                     {showArchived ? 'Archived Desks' : 'Your study Desks'} · {filteredDesks.length}
                   </AppText>
                 </View>
-                <ViewToggle value={viewMode} onChange={setViewMode} />
+                <ViewToggle value={viewMode} onChange={handleChangeViewMode} />
               </View>
 
               {/* Search pill + category filter row */}
@@ -416,6 +432,8 @@ export default function DashboardScreen() {
                   <ErrorState message={(error as Error).message} onRetry={() => refetch()} />
                 ) : filteredDesks.length === 0 ? (
                   <EmptyState
+                    testID="dashboard-empty-state"
+                    actionTestID="dashboard-empty-create-btn"
                     icon={showArchived ? 'archive-outline' : 'notebook-outline'}
                     title={
                       showArchived
@@ -485,6 +503,8 @@ export default function DashboardScreen() {
                   variant="filled"
                   icon="plus"
                   label="New Desk"
+                  testID="dashboard-new-desk-fab"
+                  accessibilityLabel="New Desk"
                   onPress={openNewDeskModal}
                   style={{ borderRadius: radius.pill }}
                 />
@@ -503,10 +523,11 @@ export default function DashboardScreen() {
           maxWidth={500}
           actions={
             <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <AppButton variant="text" label="Cancel" onPress={() => setModalOpen(false)} />
+              <AppButton variant="text" label="Cancel" testID="desk-modal-cancel-btn" onPress={() => setModalOpen(false)} />
               <AppButton
                 variant="filled"
                 label={editingDesk ? 'Save' : 'Create'}
+                testID="desk-modal-save-btn"
                 loading={createDesk.isPending || updateDeskMut.isPending}
                 disabled={!title.trim() || createDesk.isPending || updateDeskMut.isPending}
                 onPress={handleSaveDesk}
@@ -530,6 +551,8 @@ export default function DashboardScreen() {
                 mode="outlined"
                 value={title}
                 onChangeText={setTitle}
+                testID="desk-modal-title-input"
+                accessibilityLabel="Desk Name"
                 style={{ flex: 1 }}
                 outlineStyle={{ borderRadius: radius.md }}
               />
@@ -565,6 +588,8 @@ export default function DashboardScreen() {
               mode="outlined"
               value={description}
               onChangeText={setDescription}
+              testID="desk-modal-desc-input"
+              accessibilityLabel="Description"
               outlineStyle={{ borderRadius: radius.md }}
             />
 
@@ -642,6 +667,7 @@ export default function DashboardScreen() {
           message="This permanently removes this Desk, all uploaded files, chunks, messages, and Studio items."
           confirmWord="DELETE"
           confirmLabel="Delete Desk"
+          testIDPrefix="delete-desk-dialog"
           danger
           loading={deleteDesk.isPending}
         />
@@ -654,6 +680,7 @@ export default function DashboardScreen() {
           title="Sign out of Vortex?"
           message="Signing out clears this user's local offline cache on this device."
           confirmLabel="Sign out"
+          testIDPrefix="signout-dialog"
         />
 
         {/* First-run Privacy Dialog */}
@@ -663,8 +690,8 @@ export default function DashboardScreen() {
           title="AI Privacy & Study Data"
           actions={
             <View style={{ flexDirection: 'row', gap: space.sm }}>
-              <AppButton variant="outline" label="Use Local-Only" onPress={() => acceptPrivacy(true)} />
-              <AppButton variant="filled" label="Accept & Continue" onPress={() => acceptPrivacy(false)} />
+              <AppButton variant="outline" label="Use Local-Only" testID="privacy-local-btn" onPress={() => acceptPrivacy(true)} />
+              <AppButton variant="filled" label="Accept & Continue" testID="privacy-accept-btn" onPress={() => acceptPrivacy(false)} />
             </View>
           }
         >

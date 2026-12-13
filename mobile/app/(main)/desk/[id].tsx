@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { TextInput } from 'react-native-paper';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { DeskLayout } from '../../../components/desk/DeskLayout';
@@ -64,10 +64,14 @@ export default function DeskScreen() {
   }
 
   return (
-    <SafeAreaView
+    <KeyboardAvoidingView
       style={[styles.screen, { backgroundColor: tokens.background }]}
-      edges={['top']}
+      behavior={Platform.OS === 'web' ? undefined : 'padding'}
     >
+      <SafeAreaView
+        style={[styles.screen, { backgroundColor: tokens.background }]}
+        edges={['top']}
+      >
       <View
         style={[
           styles.topBar,
@@ -78,13 +82,14 @@ export default function DeskScreen() {
           <AppButton
             variant="icon"
             icon="arrow-left"
+            testID="desk-back-button"
             accessibilityLabel="Back to dashboard"
             onPress={() => router.back()}
           />
           <AppText variant="title" style={styles.headerEmoji}>
             {desk?.emoji || '📘'}
           </AppText>
-          <AppText variant="body" weight="600" numberOfLines={1} style={styles.title}>
+          <AppText variant="body" weight="600" numberOfLines={1} style={styles.title} testID="desk-header-title">
             {desk?.title ?? 'Desk'}
           </AppText>
           {desk?.category ? <AppChip label={desk.category} tone="accent" /> : null}
@@ -100,6 +105,7 @@ export default function DeskScreen() {
           <AppButton
             variant="icon"
             icon="cog-outline"
+            testID="desk-settings-button"
             accessibilityLabel="Settings"
             onPress={() => setSettingsOpen(true)}
           />
@@ -108,6 +114,7 @@ export default function DeskScreen() {
               <AppButton
                 variant="icon"
                 icon="dots-vertical"
+                testID="desk-options-button"
                 accessibilityLabel="Desk options"
                 onPress={openMenu}
               />
@@ -231,7 +238,8 @@ export default function DeskScreen() {
         loading={deleteDeskMut.isPending}
         onConfirm={handleDeleteDesk}
       />
-    </SafeAreaView>
+      </SafeAreaView>
+    </KeyboardAvoidingView>
   );
 }
 

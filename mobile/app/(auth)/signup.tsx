@@ -54,7 +54,14 @@ export default function SignUpScreen() {
                 Create Account
               </AppText>
 
-              <TextInput label="Name" mode="outlined" value={name} onChangeText={setName} />
+              <TextInput
+                label="Name"
+                mode="outlined"
+                value={name}
+                onChangeText={setName}
+                testID="signup-name-input"
+                accessibilityLabel="Name"
+              />
               <TextInput
                 label="Email"
                 mode="outlined"
@@ -62,6 +69,8 @@ export default function SignUpScreen() {
                 keyboardType="email-address"
                 value={email}
                 onChangeText={setEmail}
+                testID="signup-email-input"
+                accessibilityLabel="Email"
               />
               <TextInput
                 label="Password (6+ characters)"
@@ -69,6 +78,8 @@ export default function SignUpScreen() {
                 secureTextEntry
                 value={password}
                 onChangeText={setPassword}
+                testID="signup-password-input"
+                accessibilityLabel="Password"
               />
 
               <AppText variant="caption" color="muted">
@@ -76,7 +87,7 @@ export default function SignUpScreen() {
               </AppText>
 
               {error ? (
-                <AppText variant="small" color="danger">
+                <AppText variant="small" color="danger" testID="signup-error-text">
                   {error}
                 </AppText>
               ) : null}
@@ -84,6 +95,7 @@ export default function SignUpScreen() {
               <AppButton
                 variant="filled"
                 label="Sign Up"
+                testID="signup-submit-button"
                 loading={loading}
                 disabled={loading || !email || password.length < 6}
                 onPress={handleSignUp}

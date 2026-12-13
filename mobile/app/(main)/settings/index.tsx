@@ -49,7 +49,9 @@ export default function SettingsIndexScreen() {
               {items.map((item, idx) => (
                 <Pressable
                   key={item.id}
+                  testID={`settings-row-${item.id}`}
                   accessibilityRole="button"
+                  accessibilityLabel={item.label}
                   onPress={() => router.push(item.route as never)}
                   style={({ pressed }) => [
                     styles.navRow,
@@ -79,6 +81,7 @@ export default function SettingsIndexScreen() {
         danger
         icon="logout"
         label="Sign out"
+        testID="settings-sign-out-button"
         onPress={() => setSignOutOpen(true)}
       />
 
@@ -88,6 +91,7 @@ export default function SettingsIndexScreen() {
         title="Sign out?"
         message="This wipes cached offline study data for this account on this device and returns to login."
         confirmLabel="Sign out"
+        testIDPrefix="settings-signout-dialog"
         danger
         onConfirm={async () => {
           if (user?.uid) {

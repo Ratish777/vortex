@@ -63,6 +63,10 @@ export function useStudioItems(deskId: string) {
       }
     },
     enabled: Boolean(deskId) && userId !== 'anon',
+    refetchInterval: (query) => {
+      const items = query.state.data;
+      return Array.isArray(items) && items.some((it) => it.status === 'generating') ? 1500 : false;
+    },
   });
 }
 

@@ -9,6 +9,7 @@ interface ViewToggleProps {
 export function ViewToggle({ value, onChange }: ViewToggleProps) {
   return (
     <SegmentedControl
+      testID="dashboard-view-toggle"
       value={value}
       onChange={onChange}
       options={[

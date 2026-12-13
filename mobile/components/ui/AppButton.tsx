@@ -16,6 +16,7 @@ export interface AppButtonProps {
   disabled?: boolean;
   compact?: boolean;
   accessibilityLabel?: string;
+  testID?: string;
   onPress?: () => void;
   style?: ViewStyle;
 }
@@ -30,6 +31,7 @@ export function AppButton({
   disabled = false,
   compact = false,
   accessibilityLabel,
+  testID,
   onPress,
   style,
 }: AppButtonProps) {
@@ -73,6 +75,7 @@ export function AppButton({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label ?? (icon ? String(icon) : 'Button')}
+      testID={testID}
       onHoverIn={() => setHovered(true)}
       onHoverOut={() => setHovered(false)}
       style={({ pressed }) => [

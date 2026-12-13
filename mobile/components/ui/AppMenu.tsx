@@ -7,6 +7,7 @@ export interface AppMenuItem {
   label: string;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   danger?: boolean;
+  testID?: string;
   onPress: () => void;
 }
 
@@ -35,6 +36,8 @@ export function AppMenu({ renderAnchor, items }: AppMenuProps) {
         <Menu.Item
           key={item.label}
           title={item.label}
+          testID={item.testID}
+          accessibilityLabel={item.label}
           titleStyle={item.danger ? { color: tokens.danger } : { color: tokens.text }}
           leadingIcon={item.icon}
           onPress={() => {

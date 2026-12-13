@@ -131,6 +131,7 @@ export function StudioToolGrid({
           return (
             <Pressable
               key={tool.id}
+              testID={`studio-tool-tile-${tool.id}`}
               accessibilityRole="button"
               accessibilityLabel={`Generate ${tool.label}`}
               disabled={generating}
@@ -261,6 +262,7 @@ export function StudioPanel({ deskId }: { deskId: string }) {
             compact
             icon="arrow-left"
             label="Back"
+            testID="studio-viewer-back-btn"
             onPress={() => setActiveItem(null)}
           />
           <View style={styles.viewerMeta}>
@@ -451,6 +453,8 @@ export function StudioPanel({ deskId }: { deskId: string }) {
               return (
                 <AppCard
                   key={item.id}
+                  testID={`studio-saved-item-${item.tool}-${item.id}`}
+                  accessibilityLabel={`${meta?.label ?? item.tool} saved item`}
                   onPress={item.status === 'ready' ? () => setActiveItem(item) : undefined}
                 >
                   <View style={styles.itemRow}>

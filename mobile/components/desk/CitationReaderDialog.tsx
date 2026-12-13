@@ -134,9 +134,9 @@ export function CitationReaderDialog({
       onDismiss={onDismiss}
       title={`${sourceTitle} · Page ${pageNum}`}
       maxWidth={660}
-      actions={<AppButton variant="filled" label="Close" onPress={onDismiss} />}
+      actions={<AppButton variant="filled" label="Close" testID="citation-reader-close-btn" onPress={onDismiss} />}
     >
-      <View style={styles.contentWrap}>
+      <View style={styles.contentWrap} testID="citation-reader-dialog">
         <View style={styles.pagerRow}>
           <AppButton
             variant="outline"

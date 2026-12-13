@@ -14,6 +14,7 @@ export interface AppChipProps {
   onClose?: () => void;
   disabled?: boolean;
   accessibilityLabel?: string;
+  testID?: string;
   style?: ViewStyle;
 }
 
@@ -26,6 +27,7 @@ export function AppChip({
   onClose,
   disabled = false,
   accessibilityLabel,
+  testID,
   style,
 }: AppChipProps) {
   const { tokens, radius, reduceMotion } = useTokens();
@@ -58,6 +60,8 @@ export function AppChip({
 
   const content = (
     <View
+      testID={!onPress ? testID : undefined}
+      accessibilityLabel={!onPress ? (accessibilityLabel ?? label) : undefined}
       style={[
         styles.chip,
         {
@@ -101,6 +105,7 @@ export function AppChip({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
+      testID={testID}
       accessibilityState={{ selected }}
       style={({ pressed }) => [styles.touchWrap, pressed && { opacity: 0.8 }, webTransition]}
     >

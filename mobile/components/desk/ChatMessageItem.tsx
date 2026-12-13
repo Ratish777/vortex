@@ -361,6 +361,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
 
   return (
     <View
+      testID={isStreaming ? 'chat-assistant-streaming' : `chat-assistant-msg-${msg.id}`}
       style={[styles.assistantRow, { gap: space.md }]}
       {...(Platform.OS === 'web'
         ? ({
@@ -396,6 +397,7 @@ export const ChatMessageItem = memo(function ChatMessageItem({
                   icon="book-open-page-variant-outline"
                   label={`[${cit.index}] ${cit.source_name || 'Source'} · p.${cit.page}`}
                   tone="primary"
+                  testID={`chat-citation-chip-${cit.index}`}
                   onPress={() => onSelectCitation(cit)}
                 />
               </Tooltip>

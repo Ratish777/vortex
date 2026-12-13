@@ -1,0 +1,29 @@
+{
+  "name": "vortex-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "End-to-end API and Appium 2 Android UI test suite for Vortex",
+  "type": "module",
+  "scripts": {
+    "test:api": "mocha \"test/api/**/*.spec.js\" --grep \"@api\" --timeout 180000 --reporter mochawesome --reporter-options reportDir=reports/mochawesome,reportFilename=api-report,overwrite=true,html=true,json=true --require src/utils/mochaHooks.js",
+    "test:smoke": "mocha \"test/ui/**/*.spec.js\" --grep \"@smoke\" --timeout 180000 --reporter mochawesome --reporter-options reportDir=reports/mochawesome,reportFilename=smoke-report,overwrite=true,html=true,json=true --require src/utils/mochaHooks.js",
+    "test:ui": "mocha \"test/ui/**/*.spec.js\" --grep \"@smoke|@ui\" --timeout 180000 --reporter mochawesome --reporter-options reportDir=reports/mochawesome,reportFilename=ui-report,overwrite=true,html=true,json=true --require src/utils/mochaHooks.js",
+    "test:ai": "mocha \"test/ui/**/*.spec.js\" --grep \"@ai\" --timeout 240000 --retries 1 --reporter mochawesome --reporter-options reportDir=reports/mochawesome,reportFilename=ai-report,overwrite=true,html=true,json=true --require src/utils/mochaHooks.js",
+    "test:ci": "mocha \"test/**/*.spec.js\" --grep \"@api|@smoke|@ui\" --timeout 180000 --reporter mochawesome --reporter-options reportDir=reports/mochawesome,reportFilename=ci-report,overwrite=true,html=true,json=true --require src/utils/mochaHooks.js",
+    "test:all": "mocha \"test/**/*.spec.js\" --timeout 240000 --reporter mochawesome --reporter-options reportDir=reports/mochawesome,reportFilename=full-report,overwrite=true,html=true,json=true --require src/utils/mochaHooks.js",
+    "appium": "appium --port 4723 --relaxed-security",
+    "driver:install": "appium driver install uiautomator2@3"
+  },
+  "dependencies": {
+    "chai": "^5.2.0",
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "mocha": "^11.1.0",
+    "mochawesome": "^7.1.3",
+    "webdriverio": "^9.12.0"
+  },
+  "devDependencies": {
+    "appium": "^2.17.1",
+    "appium-uiautomator2-driver": "^3.10.0"
+  }
+}

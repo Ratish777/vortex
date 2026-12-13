@@ -32,6 +32,7 @@ export function SettingsShell({ title, subtitle, icon, children }: SettingsShell
         <AppButton
           variant="icon"
           icon="arrow-left"
+          testID="settings-back-button"
           accessibilityLabel="Back"
           onPress={() => router.back()}
         />
@@ -53,6 +54,7 @@ export function SettingsShell({ title, subtitle, icon, children }: SettingsShell
         <AppButton
           variant="icon"
           icon="close"
+          testID="settings-close-button"
           accessibilityLabel="Close to dashboard"
           onPress={() => router.replace('/(main)')}
         />

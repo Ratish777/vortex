@@ -29,6 +29,7 @@ export function DeskRow({
       padding={space.md}
       style={{ marginBottom: space.sm }}
       onPress={onPress}
+      testID={`desk-row-${desk.id}`}
       accessibilityLabel={`Open Desk ${desk.title}`}
     >
       <View style={[styles.row, { gap: space.md }]}>
@@ -60,18 +61,20 @@ export function DeskRow({
             <AppButton
               variant="icon"
               icon="dots-vertical"
+              testID={`desk-menu-${desk.id}`}
               accessibilityLabel={`Options for ${desk.title}`}
               onPress={open}
             />
           )}
           items={[
-            { label: 'Rename & edit', icon: 'pencil-outline', onPress: onRename },
+            { label: 'Rename & edit', icon: 'pencil-outline', testID: 'desk-menu-rename', onPress: onRename },
             {
               label: desk.archived ? 'Restore from archive' : 'Archive Desk',
               icon: desk.archived ? 'archive-arrow-up-outline' : 'archive-arrow-down-outline',
+              testID: 'desk-menu-archive',
               onPress: onArchive,
             },
-            { label: 'Delete Desk', icon: 'delete-outline', danger: true, onPress: onDelete },
+            { label: 'Delete Desk', icon: 'delete-outline', danger: true, testID: 'desk-menu-delete', onPress: onDelete },
           ]}
         />
       </View>

@@ -198,7 +198,9 @@ export function SettingsPopup({
                 </Pressable>
               ))}
               <Pressable
+                testID="settings-popup-sign-out-button"
                 accessibilityRole="button"
+                accessibilityLabel="Sign out"
                 onPress={() => setSignOutOpen(true)}
                 style={[styles.navRow, styles.signOutNav, { minHeight: 52 }]}
               >
@@ -283,7 +285,9 @@ export function SettingsPopup({
                 return (
                   <Pressable
                     key={item.id}
+                    testID={`settings-row-${item.id}`}
                     accessibilityRole="button"
+                    accessibilityLabel={item.label}
                     accessibilityState={{ selected }}
                     onPress={() => setActiveId(item.id)}
                     style={({ pressed }) => [
@@ -311,7 +315,9 @@ export function SettingsPopup({
               })}
 
               <Pressable
+                testID="settings-popup-sign-out-button"
                 accessibilityRole="button"
+                accessibilityLabel="Sign out"
                 onPress={() => setSignOutOpen(true)}
                 style={({ pressed }) => [
                   styles.navRow,
@@ -342,6 +348,7 @@ export function SettingsPopup({
               <AppButton
                 variant="icon"
                 icon="close"
+                testID="settings-close-button"
                 accessibilityLabel="Close settings"
                 onPress={onDismiss}
               />
@@ -363,6 +370,7 @@ export function SettingsPopup({
           title="Sign out?"
           message="This wipes cached offline study data for this account on this device and returns to login."
           confirmLabel="Sign out"
+          testIDPrefix="settings-signout-dialog"
           danger
           onConfirm={async () => {
             if (user?.uid) {

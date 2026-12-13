@@ -19,6 +19,7 @@ export interface SelectProps<T extends string> {
   options: Array<SelectOption<T>>;
   onChange: (next: T) => void;
   disabled?: boolean;
+  testID?: string;
 }
 
 export function Select<T extends string>({
@@ -28,6 +29,7 @@ export function Select<T extends string>({
   options,
   onChange,
   disabled = false,
+  testID,
 }: SelectProps<T>) {
   const { tokens, radius, space } = useTokens();
   const { width } = useWindowDimensions();
@@ -42,6 +44,7 @@ export function Select<T extends string>({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${selected?.label ?? value}`}
+      testID={testID}
       style={({ pressed }) => [
         styles.trigger,
         {
@@ -106,6 +109,9 @@ export function Select<T extends string>({
                 return (
                   <Pressable
                     key={opt.value}
+                    testID={testID ? `${testID}-opt-${opt.value}` : undefined}
+                    accessibilityRole="button"
+                    accessibilityLabel={opt.label}
                     onPress={() => {
                       setOpen(false);
                       onChange(opt.value);
