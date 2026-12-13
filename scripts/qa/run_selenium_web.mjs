@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createSuiteRunner } from './qa_reporter.mjs';
 
 const require = createRequire(import.meta.url);
-const { Builder, By, until } = require('selenium-webdriver');
+const { Builder, By, Key, until } = require('selenium-webdriver');
 const chrome = require('selenium-webdriver/chrome');
 const chromedriver = require('chromedriver');
 
@@ -151,9 +151,9 @@ try {
       const emailEls = await driver.findElements(By.css('input[data-testid="login-email-input"], [data-testid="login-email-input"] input'));
       const passEls = await driver.findElements(By.css('input[data-testid="login-password-input"], [data-testid="login-password-input"] input'));
       if (emailEls.length > 0 && passEls.length > 0) {
-        await emailEls[0].clear();
+        await emailEls[0].sendKeys(Key.chord(Key.CONTROL, 'a'), Key.BACK_SPACE);
         if (emailVal) await emailEls[0].sendKeys(emailVal);
-        await passEls[0].clear();
+        await passEls[0].sendKeys(Key.chord(Key.CONTROL, 'a'), Key.BACK_SPACE);
         if (passVal) await passEls[0].sendKeys(passVal);
         assert.equal(await emailEls[0].getAttribute('value'), emailVal);
       } else {
